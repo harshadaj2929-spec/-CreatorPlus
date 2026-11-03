@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: creatorpulse-ai-backend
+    runtime: python
+    region: oregon
+    plan: free
+    rootDir: .
+    buildCommand: >
+      pip install -r backend/requirements.txt &&
+      python -m backend.ml.generate_data &&
+      python -m backend.ml.train
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12"
+
+      # Set these in the Render dashboard — never commit real values here.
+      - key: CORS_ORIGINS
+        sync: false   # e.g. https://your-app.vercel.app,http://localhost:5173
+
+      - key: LLM_PROVIDER
+        sync: false   # set to "groq" to enable LLM, or "mock" for template fallback
+
+      - key: LLM_MODEL
+        value: llama-3.3-70b-versatile
+
+      - key: GROQ_API_KEY
+        sync: false   # paste your key in the Render dashboard, never here
