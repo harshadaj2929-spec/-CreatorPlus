@@ -6,25 +6,25 @@ import Button from './Button';
 const TOUR_STEPS = [
   {
     title: 'Welcome to CreatorPulse AI! 👋',
-    desc: 'Your friendly copilot for YouTube, Instagram, X, and LinkedIn. We help you create with confidence instead of guessing.',
+    desc: 'Your AI-powered content studio. Brief the agents, watch them research, write, and critique your content — then export the full pack.',
     icon: Sparkles,
     color: 'text-brand-500 bg-brand-50 dark:bg-brand-950/50',
   },
   {
-    title: 'Pillar 1: Discover Trends & Insights 📈',
-    desc: 'Explore breakout topic velocity before saturation, track your audience sentiment, and see what questions viewers are asking.',
+    title: 'Discover Trends & Audience Insights 📈',
+    desc: 'Explore breakout topic velocity, track audience sentiment, and see what questions your viewers are asking before you create.',
     icon: Compass,
     color: 'text-teal-500 bg-teal-50 dark:bg-teal-950/50',
   },
   {
-    title: 'Pillar 2: Predict Your Hit Chance 🎯',
-    desc: 'Test drafted hooks and titles. We calculate your statistical hit probability against your usual rate, with realistic confidence bounds.',
+    title: 'AI Studio — Multi-Agent Pipeline 🤖',
+    desc: 'Six specialised agents work in sequence: Research → Strategy → Writer → Visual → Critic → Repurpose. Watch them live, edit the output, and export.',
     icon: BarChart3,
     color: 'text-coral-500 bg-coral-50 dark:bg-coral-950/50',
   },
   {
-    title: 'Pillar 3: Content Studio & Rankings ✍️',
-    desc: 'Craft platform-native scripts, carousels, and threads in English, Hindi, or Marathi. Run the Best Ideas Tournament to pick winning angles.',
+    title: 'Brand Voice & Content Library ✍️',
+    desc: 'Save your tone, sample posts, and brand colors. All agents use them. Your generated content is saved to the library for future reference.',
     icon: PenTool,
     color: 'text-lavender-500 bg-lavender-50 dark:bg-lavender-950/50',
   },

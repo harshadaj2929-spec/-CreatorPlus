@@ -164,9 +164,9 @@ export default function Dashboard() {
               variant="primary"
               size="sm"
               icon={Sparkles}
-              onClick={() => navigate('/predictor')}
+              onClick={() => navigate('/studio')}
             >
-              Predict a Post
+              Open AI Studio
             </Button>
             <Button
               variant="secondary"

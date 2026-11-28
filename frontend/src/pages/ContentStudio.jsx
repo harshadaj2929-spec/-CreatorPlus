@@ -11,7 +11,6 @@ import Tooltip from '../components/ui/Tooltip';
 import StudioCreativeIllustration from '../assets/illustrations/studio-creative.svg';
 import {
   PenTool,
-  Trophy,
   Sparkles,
   Save,
   Check,
@@ -45,8 +44,6 @@ export default function ContentStudio() {
 
   const [generating, setGenerating] = useState(false);
   const [content, setContent] = useState(null);
-  const [tournamentLoading, setTournamentLoading] = useState(false);
-  const [tournamentResults, setTournamentResults] = useState(null);
 
   const [copiedSection, setCopiedSection] = useState(null);
   const [draftSaved, setDraftSaved] = useState(false);
@@ -65,7 +62,6 @@ export default function ContentStudio() {
     if (!topic.trim()) return;
 
     setGenerating(true);
-    setTournamentResults(null);
     setDraftSaved(false);
 
     try {
@@ -85,8 +81,7 @@ export default function ContentStudio() {
     }
   };
 
-  // Tournament removed — will be replaced by Agentic Pipeline (Step 2)
-  const handleRunTournament = () => {};
+  // Tournament removed — replaced by Agentic Pipeline (/studio → AI agents, Step 2)
 
   const handleSaveDraft = async () => {
     if (!content) return;
@@ -129,104 +124,14 @@ export default function ContentStudio() {
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1F2430] dark:text-white flex items-center space-x-2.5">
             <span>Content Studio</span>
             <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-lavender-50 dark:bg-lavender-950/60 text-lavender-700 dark:text-lavender-300 border border-lavender-200 dark:border-lavender-800">
-              Pillar 3
+              Template Mode
             </span>
           </h1>
           <p className="text-sm text-[#5B6475] dark:text-[#94A3B8] mt-1">
-            Turn topics into ready-to-publish scripts, hooks, threads, and carousels across 3 languages.
+            Quick template-based content. For the full AI agentic pipeline, use <strong>AI Studio</strong>.
           </p>
         </div>
-
-        {/* Best Ideas Ranking CTA Button */}
-        <Button
-          variant="teal"
-          size="md"
-          icon={Trophy}
-          loading={tournamentLoading}
-          onClick={handleRunTournament}
-          className="self-start sm:self-auto"
-        >
-          Run Best Ideas Ranking (10 Angles)
-        </Button>
       </div>
-
-      {/* Best Ideas Tournament Leaderboard (when active) */}
-      {tournamentResults && (
-        <Card variant="tintedPeach" className="p-6 border-orange-200 dark:border-orange-900/40 space-y-4">
-          <div className="flex items-center justify-between pb-3.5 border-b border-orange-200/80 dark:border-orange-900/40">
-            <div className="flex items-center space-x-2.5">
-              <div className="w-8 h-8 rounded-xl bg-orange-500 text-white flex items-center justify-center shadow-xs">
-                <Trophy className="w-4 h-4 fill-white" />
-              </div>
-              <div>
-                <h2 className="text-base font-bold text-[#1F2430] dark:text-white">
-                  Best Ideas Ranking (10 Angles Tested)
-                </h2>
-                <p className="text-xs text-[#5B6475] dark:text-[#94A3B8]">
-                  Scored by our post predictor based on curiosity, length, and timing
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-2.5">
-            {tournamentResults.map((item) => (
-              <div
-                key={item.rank}
-                className={`p-4 rounded-xl border transition-all ${
-                  item.is_winner
-                    ? 'bg-white dark:bg-[#1A2333] border-orange-400 dark:border-orange-600 shadow-soft'
-                    : 'bg-white/80 dark:bg-[#151B28] border-orange-100 dark:border-orange-950/40'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-4">
-                  <div className="flex items-center space-x-3 min-w-0">
-                    <span
-                      className={`w-7 h-7 rounded-xl flex items-center justify-center font-extrabold text-xs shrink-0 ${
-                        item.is_winner
-                          ? 'bg-orange-500 text-white shadow-xs'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-                      }`}
-                    >
-                      #{item.rank}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex items-center space-x-2">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#858D9D]">
-                          {item.angle_name}
-                        </span>
-                        {item.is_winner && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300">
-                            Top Recommendation 🏆
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs sm:text-sm font-bold text-[#1F2430] dark:text-white truncate mt-0.5">
-                        "{item.title}"
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="text-right shrink-0">
-                    <div className="text-base font-extrabold text-[#5B5BD6] dark:text-brand-300">
-                      {item.predicted_prob_percent}%
-                    </div>
-                    <div className="text-[10px] text-[#5B6475] dark:text-[#94A3B8] font-mono">
-                      {item.probability_ratio}x usual rate
-                    </div>
-                  </div>
-                </div>
-
-                {item.top_reasons && item.top_reasons.length > 0 && (
-                  <div className="mt-2 text-xs text-[#5B6475] dark:text-[#94A3B8] italic pt-1 border-t border-orange-100 dark:border-orange-950/50">
-                    Why: {item.top_reasons[0]}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
 
       {/* Main Studio Controls & Output */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
