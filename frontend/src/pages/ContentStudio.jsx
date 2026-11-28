@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { usePlatform } from '../context/PlatformContext';
 import { useToast } from '../context/ToastContext';
-import { generateContent, runIdeaTournament, createDraft } from '../api/apiClient';
+import { generateContent, createDraft } from '../api/apiClient';
 import PlatformBadge from '../components/PlatformBadge';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
@@ -85,24 +85,8 @@ export default function ContentStudio() {
     }
   };
 
-  const handleRunTournament = async () => {
-    if (!topic.trim()) return;
-
-    setTournamentLoading(true);
-    try {
-      const res = await runIdeaTournament({
-        platform,
-        topic,
-        count: 10,
-      });
-      setTournamentResults(res.tournament_rankings);
-      addToast('Best ideas tournament completed and ranked!', 'success');
-    } catch (err) {
-      addToast(`Tournament failed: ${err.message}`, 'error');
-    } finally {
-      setTournamentLoading(false);
-    }
-  };
+  // Tournament removed — will be replaced by Agentic Pipeline (Step 2)
+  const handleRunTournament = () => {};
 
   const handleSaveDraft = async () => {
     if (!content) return;

@@ -8,10 +8,7 @@ import Layout from './components/Layout';
 // Pages
 import Dashboard from './pages/Dashboard';
 import TrendExplorer from './pages/TrendExplorer';
-import ViralPredictor from './pages/ViralPredictor';
 import ContentStudio from './pages/ContentStudio';
-import PredictionHistory from './pages/PredictionHistory';
-import ImbalanceLab from './pages/ImbalanceLab';
 import CalendarDrafts from './pages/CalendarDrafts';
 import CommentInsights from './pages/CommentInsights';
 import Settings from './pages/Settings';
@@ -26,13 +23,14 @@ export default function App() {
               <Route path="/" element={<Layout />}>
                 <Route index element={<Dashboard />} />
                 <Route path="trends" element={<TrendExplorer />} />
-                <Route path="predictor" element={<ViralPredictor />} />
                 <Route path="studio" element={<ContentStudio />} />
-                <Route path="history" element={<PredictionHistory />} />
-                <Route path="ml-lab" element={<ImbalanceLab />} />
                 <Route path="drafts" element={<CalendarDrafts />} />
                 <Route path="comments" element={<CommentInsights />} />
                 <Route path="settings" element={<Settings />} />
+                {/* Legacy redirects */}
+                <Route path="predictor" element={<Navigate to="/" replace />} />
+                <Route path="history" element={<Navigate to="/drafts" replace />} />
+                <Route path="ml-lab" element={<Navigate to="/" replace />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>

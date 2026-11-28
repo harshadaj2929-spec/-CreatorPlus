@@ -1,16 +1,18 @@
 """
-CreatorPulse AI - ReelGenius Studio Content Router
-----------------------------------------------------
-Handles platform-tailored multi-lingual copy generation
-and the competitive Idea Tournament.
+CreatorPulse AI — Content Router (legacy template generate, v1 compat)
+-----------------------------------------------------------------------
+POST /api/content/generate — template-based fallback (kept for demo mode)
+
+Real content generation is now in /api/agents/run (Step 2).
+The /api/content/tournament endpoint has been removed (prediction service gone).
 """
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
-from typing import Optional
 from backend.services import content_generator, data_access
 
-router = APIRouter(prefix="/api/content", tags=["Content Studio"])
+router = APIRouter(prefix="/api/content", tags=["Content"])
+
 
 class GenerateContentRequest(BaseModel):
     platform: str = Field(..., example="youtube")
@@ -19,10 +21,6 @@ class GenerateContentRequest(BaseModel):
     tone: str = Field("educational", example="educational")
     language: str = Field("English", example="English")
 
-class TournamentRequest(BaseModel):
-    platform: str = Field(..., example="youtube")
-    topic: str = Field(..., example="Fullstack AI Development")
-    count: int = Field(10, ge=3, le=20)
 
 @router.post("/generate")
 def generate_content(req: GenerateContentRequest):
@@ -31,24 +29,9 @@ def generate_content(req: GenerateContentRequest):
         topic=req.topic,
         goal=req.goal,
         tone=req.tone,
-        language=req.language
+        language=req.language,
     )
     return {
         "metadata": data_access.get_system_metadata(),
-        "content": content
-    }
-
-@router.post("/tournament")
-def run_tournament(req: TournamentRequest):
-    results = content_generator.run_idea_tournament(
-        platform=req.platform,
-        topic=req.topic,
-        count=req.count
-    )
-    return {
-        "metadata": data_access.get_system_metadata(),
-        "platform": req.platform,
-        "topic": req.topic,
-        "total_ideas_evaluated": len(results),
-        "tournament_rankings": results
+        "content": content,
     }

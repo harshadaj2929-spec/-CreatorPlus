@@ -1,8 +1,11 @@
 /**
- * CreatorPulse AI - Centralized Frontend API Client
- * ---------------------------------------------------
+ * CreatorPulse AI — Centralized Frontend API Client (v2)
+ * --------------------------------------------------------
  * All backend communications pass through these typed wrapper functions.
  * Fallbacks and friendly error objects prevent silent UI failures.
+ *
+ * New in v2: agent streaming (SSE), image gen, brand profile, projects.
+ * Removed in v2: prediction, ML lab (prediction service gone).
  */
 
 const BASE_URL = import.meta.env.VITE_API_URL || '';
@@ -30,6 +33,9 @@ async function request(endpoint, options = {}) {
   }
 }
 
+// ----------------- Health -----------------
+export const getHealth = () => request('/api/health');
+
 // ----------------- Dashboard -----------------
 export const getDashboardSummary = (platform = 'all') =>
   request(`/api/dashboard/summary?platform=${platform}`);
@@ -53,33 +59,14 @@ export const getCreators = (platform = 'all') =>
 export const getTrends = (platform = 'all', timeWindow = 'all') =>
   request(`/api/trends?platform=${platform}&time_window=${timeWindow}`);
 
-// ----------------- Prediction -----------------
-export const predictPost = (payload) =>
-  request('/api/prediction/predict', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-
-export const getPredictionHistory = (platform = 'all', limit = 50) =>
-  request(`/api/prediction/history?platform=${platform}&limit=${limit}`);
-
-export const getAccuracyScoreboard = (platform = 'all') =>
-  request(`/api/prediction/scoreboard?platform=${platform}`);
-
-// ----------------- Content Studio -----------------
+// ----------------- Content (legacy template, demo mode) -----------------
 export const generateContent = (payload) =>
   request('/api/content/generate', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 
-export const runIdeaTournament = (payload) =>
-  request('/api/content/tournament', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-
-// ----------------- Drafts & Calendar -----------------
+// ----------------- Drafts / Content Library -----------------
 export const getDrafts = (platform = 'all', status = 'all') =>
   request(`/api/drafts?platform=${platform}&status=${status}`);
 
@@ -110,13 +97,5 @@ export const getComments = (platform = 'all', sentiment = 'all', theme = 'all', 
 export const getCommentsSummary = (platform = 'all') =>
   request(`/api/comments/summary?platform=${platform}`);
 
-// ----------------- ML Performance Lab -----------------
-export const getMlResults = () =>
-  request('/api/ml/results');
-
 // ----------------- Settings & Integrations -----------------
-export const getIntegrations = () =>
-  request('/api/settings/integrations');
-
-export const getHealth = () =>
-  request('/api/health');
+export const getIntegrations = () => request('/api/settings/integrations');

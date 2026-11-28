@@ -1,40 +1,17 @@
 """
-CreatorPulse AI - ReelGenius Studio Content Generator
-------------------------------------------------------
-Generates platform-tailored, multi-lingual concepts for:
-- YouTube (5 titles, hook, script outline, description, tags)
-- Instagram (reel concept, caption, hashtags, carousel outline)
-- Twitter/X (single post, 5-tweet thread, hook variants)
-- LinkedIn (story post, listicle, interactive poll)
+CreatorPulse AI — Legacy Template Generator (kept for demo/mock fallback)
+--------------------------------------------------------------------------
+This module is now a fallback only. Real content generation goes through
+backend/services/agents/ (the agentic pipeline).
 
-Supports: English, Hindi (हिंदी), Marathi (मराठी).
-Includes "Idea Tournament": generates 10 creative hooks/angles, scores each
-using the ViralScope prediction service, and returns them ranked.
-
-ARCHITECTURAL NOTE:
-The function `call_external_llm_api(prompt, model)` is provided below as a direct
-hook to swap mock templates for OpenAI, Gemini, or Claude API calls later.
+For the agentic pipeline, see: backend/routers/agents.py
 """
 
 import os
 from typing import Dict, Any, List
-from backend.services import prediction
 
 # Optional environment variable for future LLM integration
-LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "mock")
-
-def call_external_llm_api(prompt: str, system_prompt: str = "") -> str:
-    """
-    HOOK FOR FUTURE LLM EXPANSION:
-    When ready to connect real models (e.g. Gemini 2.5 Flash, GPT-4o, Claude 3.7 Sonnet),
-    implement the HTTP client call here. The rest of the application will remain unchanged.
-    """
-    if LLM_PROVIDER.lower() == "gemini" and LLM_API_KEY:
-        # Example: google.generativeai or httpx call
-        pass
-    # For prototype: return None to fall back to template engine
-    return ""
 
 def generate_platform_content(
     platform: str,
@@ -190,73 +167,7 @@ def generate_platform_content(
             "poll_idea": poll_idea
         }
 
-def run_idea_tournament(platform: str, topic: str, count: int = 10) -> List[Dict[str, Any]]:
-    """
-    Idea Tournament:
-    Generates 10 diverse angles/hooks around the topic, runs each through
-    the ViralScope prediction service, and returns them ranked by probability.
-    """
-    clean_topic = topic.strip() or "Fullstack AI Development"
-    
-    # 10 distinctive hook styles/angles
-    angle_templates = [
-        {"style": "The Contrarian Angle", "hook": f"Why 90% of people fail at {clean_topic} (and what the top 1% do differently)"},
-        {"style": "The Hard Metric Case Study", "hook": f"How we achieved 3.4x results in {clean_topic} without increasing budget"},
-        {"style": "The Step-by-Step Blueprint", "hook": f"The 2026 complete roadmap for {clean_topic}: From beginner to production ready"},
-        {"style": "The Uncomfortable Truth", "hook": f"The brutal truth about {clean_topic} nobody in tech wants to admit"},
-        {"style": "The Tooling & Stack Breakdown", "hook": f"The only 3 tools you actually need for {clean_topic} in 2026 (ignore the rest)"},
-        {"style": "The Costly Mistake Warning", "hook": f"Stop doing {clean_topic} like this: The $10k mistake costing developers months"},
-        {"style": "The 30-Day Experiment", "hook": f"I tested {clean_topic} for 30 days straight. Here are the raw unedited numbers:"},
-        {"style": "The 1-Page Framework", "hook": f"The 1-page mental model that simplifies {clean_topic} forever: 🧵👇"},
-        {"style": "The Beginner vs Pro Contrast", "hook": f"Junior vs Senior approaches to {clean_topic} in one simple diagram"},
-        {"style": "The Future Outlook", "hook": f"What {clean_topic} will look like by 2027 (and how to prepare your career right now)"}
-    ]
-    
-    tournament_results = []
-    
-    # Map platform default post type
-    default_types = {
-        "youtube": "long_video",
-        "instagram": "reel",
-        "twitter": "thread",
-        "linkedin": "story_post"
-    }
-    p_type = default_types.get(platform, "story_post")
-    
-    for idx, item in enumerate(angle_templates[:count]):
-        hook_text = item["hook"]
-        # Score idea using ViralScope prediction engine
-        pred_res = prediction.predict_breakout(
-            platform=platform,
-            post_type=p_type,
-            title=hook_text,
-            hashtag_count=4 if platform in ["instagram", "youtube"] else 1,
-            duration_sec=600 if platform == "youtube" else (35 if platform == "instagram" else 0),
-            post_hour=17,
-            post_weekday=2,
-            strictness="top_10%"
-        )
-        
-        tournament_results.append({
-            "rank": idx + 1,
-            "angle_name": item["style"],
-            "title": hook_text,
-            "predicted_prob_percent": pred_res["predicted_prob_percent"],
-            "base_rate_percent": pred_res["base_rate_percent"],
-            "probability_ratio": pred_res["probability_ratio"],
-            "prob_display": pred_res["prob_display"],
-            "confidence_level": pred_res["confidence_level"],
-            "top_reasons": pred_res["top_reasons"],
-            "is_winner": False
-        })
-        
-    # Sort descending by predicted probability
-    tournament_results.sort(key=lambda x: x["predicted_prob_percent"], reverse=True)
-    
-    # Re-assign ranks and mark winner
-    for i, item in enumerate(tournament_results):
-        item["rank"] = i + 1
-        if i == 0:
-            item["is_winner"] = True
-            
-    return tournament_results
+
+# run_idea_tournament has been removed — replaced by the Critic Agent
+# in backend/services/agents/critic.py (Step 2)
+

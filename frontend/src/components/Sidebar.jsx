@@ -3,42 +3,35 @@ import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
   Compass,
-  Sparkles,
   PenTool,
-  History,
-  FlaskConical,
   Calendar,
   MessageSquareHeart,
   Settings2,
   ChevronLeft,
   ChevronRight,
-  HeartHandshake,
-  UserCheck
+  Sparkles,
 } from 'lucide-react';
 
 const NAV_GROUPS = [
   {
-    group: 'Create & Discover',
+    group: 'Create',
+    items: [
+      { path: '/studio', label: 'AI Studio', icon: Sparkles, badge: 'AI' },
+      { path: '/drafts', label: 'Content Library', icon: Calendar },
+    ],
+  },
+  {
+    group: 'Discover',
     items: [
       { path: '/', label: 'Insights', icon: LayoutDashboard },
       { path: '/trends', label: 'Trend Explorer', icon: Compass },
-      { path: '/predictor', label: 'Post Predictor', icon: Sparkles, badge: 'AI' },
-      { path: '/studio', label: 'Content Studio', icon: PenTool },
-    ],
-  },
-  {
-    group: 'Plan & Test',
-    items: [
-      { path: '/drafts', label: 'Calendar & Drafts', icon: Calendar },
-      { path: '/history', label: 'Prediction Results', icon: History },
-      { path: '/ml-lab', label: 'Model Tests', icon: FlaskConical, badge: 'Labs' },
-    ],
-  },
-  {
-    group: 'Community & Setup',
-    items: [
       { path: '/comments', label: 'Audience Voice', icon: MessageSquareHeart },
-      { path: '/settings', label: 'Connect Accounts', icon: Settings2 },
+    ],
+  },
+  {
+    group: 'Setup',
+    items: [
+      { path: '/settings', label: 'Brand & Settings', icon: Settings2 },
     ],
   },
 ];
@@ -143,17 +136,16 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }) {
         {/* Creator Profile Mini-Footer */}
         <div className="p-3 border-t border-[#E8E6DF] dark:border-[#232B3E] bg-white/60 dark:bg-[#141A28]">
           <div className="flex items-center space-x-3 p-2 rounded-xl">
-            {/* Initials Avatar Fallback */}
             <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#5B5BD6] to-[#818CF8] text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0">
-              AL
+              CP
             </div>
             {!collapsed && (
               <div className="min-w-0">
                 <div className="text-xs font-bold text-[#1F2430] dark:text-white truncate">
-                  Alex | DevPulse
+                  CreatorPulse AI
                 </div>
                 <div className="text-[11px] text-[#5B6475] dark:text-[#94A3B8] truncate">
-                  @devpulse_alex
+                  Agentic Studio v2
                 </div>
               </div>
             )}

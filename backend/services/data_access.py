@@ -16,7 +16,6 @@ from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
-ML_DIR = os.path.join(os.path.dirname(__file__), "..", "ml")
 
 # Track in-memory or file-based last refreshed timestamp
 LAST_REFRESHED = datetime.now(timezone.utc).isoformat()
@@ -346,11 +345,4 @@ def delete_draft(draft_id: str) -> bool:
         return True
     return False
 
-# ----------------- Imbalance Lab Results -----------------
 
-def get_imbalance_lab_results() -> Dict[str, Any]:
-    results_path = os.path.join(ML_DIR, "results.json")
-    if not os.path.exists(results_path):
-        return {"error": "results.json not found. Run train.py first."}
-    with open(results_path, "r", encoding="utf-8") as f:
-        return json.load(f)
