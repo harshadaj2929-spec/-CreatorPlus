@@ -47,6 +47,7 @@ export default function CalendarDrafts() {
   const [editTitle, setEditTitle] = useState('');
   const [editStatus, setEditStatus] = useState('drafted');
   const [editHook, setEditHook] = useState('');
+  const [editDate, setEditDate] = useState('');
 
   const fetchDrafts = () => {
     setLoading(true);
@@ -70,6 +71,7 @@ export default function CalendarDrafts() {
     setEditTitle(draft.title || '');
     setEditStatus(draft.status || 'drafted');
     setEditHook(draft.hook || '');
+    setEditDate(draft.scheduled_date ? draft.scheduled_date.slice(0, 10) : '');
   };
 
   const handleSaveEdit = async () => {
@@ -79,6 +81,7 @@ export default function CalendarDrafts() {
         title: editTitle,
         status: editStatus,
         hook: editHook,
+        scheduled_date: editDate || null,
       });
       addToast('Draft updated successfully!', 'success');
       setEditingDraft(null);
@@ -213,6 +216,13 @@ export default function CalendarDrafts() {
                         {d.title}
                       </h4>
 
+                      {d.scheduled_date && (
+                        <div className="flex items-center space-x-1 text-[10px] font-semibold text-blue-600 dark:text-blue-400">
+                          <CalendarIcon className="w-3 h-3" />
+                          <span>Scheduled {d.scheduled_date.slice(0, 10)}</span>
+                        </div>
+                      )}
+
                       {d.hook && (
                         <p className="text-[11px] text-[#5B6475] dark:text-[#94A3B8] italic line-clamp-2 bg-[#FAF9F6] dark:bg-[#131825] p-2 rounded-lg">
                           "{d.hook}"
@@ -271,6 +281,12 @@ export default function CalendarDrafts() {
                 </div>
 
                 <div className="flex items-center space-x-3 shrink-0">
+                  {d.scheduled_date && (
+                    <span className="hidden sm:flex items-center space-x-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400">
+                      <CalendarIcon className="w-3.5 h-3.5" />
+                      <span>{d.scheduled_date.slice(0, 10)}</span>
+                    </span>
+                  )}
                   <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${statusCol.color}`}>
                     {statusCol.label}
                   </span>
@@ -329,6 +345,18 @@ export default function CalendarDrafts() {
                 <option value="scheduled">Scheduled for Release</option>
                 <option value="published">Published Live</option>
               </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#5B6475] dark:text-[#94A3B8] mb-1.5">
+                Scheduled Date
+              </label>
+              <input
+                type="date"
+                value={editDate}
+                onChange={(e) => setEditDate(e.target.value)}
+                className="w-full bg-[#FAF9F6] dark:bg-[#131825] border border-[#E8E6DF] dark:border-[#232B3E] rounded-xl px-3 py-2 text-xs text-[#1F2430] dark:text-white focus:outline-none focus:border-[#5B5BD6]"
+              />
             </div>
 
             <div>

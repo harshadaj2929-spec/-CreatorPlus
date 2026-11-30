@@ -1,0 +1,288 @@
+"""
+backend/services/image_gen.py
+--------------------------------
+Real image generation with verified output.
+
+Providers (tried in order):
+1. **Pollinations.ai** — free, keyless (optional ``POLLINATIONS_TOKEN`` raises limits).
+2. **Hugging Face Inference** — used when ``HUGGINGFACE_API_KEY`` is set
+   (FLUX.1-schnell, then SDXL fallback).
+
+Every generated image is downloaded as raw bytes and validated (HTTP status,
+content-type, magic bytes, minimum size) before being stored on disk and
+served through ``/api/images/media/{filename}``.  Error payloads, rate-limit
+pages and placeholder images therefore can never reach the UI as "success".
+
+Retries use exponential backoff per variant.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import random
+import urllib.parse
+import uuid
+from pathlib import Path
+
+import httpx
+
+logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Storage
+# ---------------------------------------------------------------------------
+
+GENERATED_DIR = Path(__file__).resolve().parents[1] / "data" / "generated"
+GENERATED_DIR.mkdir(parents=True, exist_ok=True)
+MAX_STORED_FILES = 300
+
+MEDIA_PREFIX = "/api/images/media/"
+
+
+def _store_image(content: bytes, ext: str) -> str:
+    """Persist image bytes and return the public media path."""
+    _prune_old_files()
+    name = f"{uuid.uuid4().hex}{ext}"
+    (GENERATED_DIR / name).write_bytes(content)
+    return f"{MEDIA_PREFIX}{name}"
+
+
+def _prune_old_files() -> None:
+    """Keep the directory bounded — delete oldest files beyond the cap."""
+    try:
+        files = sorted(
+            GENERATED_DIR.glob("*"),
+            key=lambda p: p.stat().st_mtime,
+        )
+        for f in files[: max(0, len(files) - MAX_STORED_FILES + 1)]:
+            f.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+# ---------------------------------------------------------------------------
+# Validation
+# ---------------------------------------------------------------------------
+
+_IMAGE_MAGIC = {
+    b"\x89PNG": ".png",
+    b"\xff\xd8\xff": ".jpg",
+    b"RIFF": ".webp",   # checked together with WEBP at offset 8
+    b"GIF8": ".gif",
+}
+
+MIN_IMAGE_BYTES = 8 * 1024  # 8 KB — error pages / placeholders are tiny or text
+
+
+def _detect_image_ext(content: bytes) -> str | None:
+    """Return a file extension if *content* looks like a real image."""
+    if len(content) < MIN_IMAGE_BYTES:
+        return None
+    for magic, ext in _IMAGE_MAGIC.items():
+        if content.startswith(magic):
+            if magic == b"RIFF" and content[8:12] != b"WEBP":
+                continue
+            return ext
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Provider: Pollinations.ai
+# ---------------------------------------------------------------------------
+
+
+def _pollinations_url(prompt: str, width: int, height: int, seed: int) -> str:
+    encoded = urllib.parse.quote(prompt[:600])
+    token = os.environ.get("POLLINATIONS_TOKEN", "").strip()
+    token_param = f"&token={urllib.parse.quote(token)}" if token else ""
+    return (
+        f"https://image.pollinations.ai/prompt/{encoded}"
+        f"?width={width}&height={height}&seed={seed}"
+        f"&nologo=true&model=flux{token_param}"
+    )
+
+
+async def _fetch_pollinations(
+    client: httpx.AsyncClient,
+    prompt: str,
+    width: int,
+    height: int,
+    seed: int,
+) -> bytes | None:
+    url = _pollinations_url(prompt, width, height, seed)
+    resp = await client.get(url)
+    resp.raise_for_status()
+    ctype = resp.headers.get("content-type", "")
+    if "image" not in ctype:
+        raise ValueError(f"Pollinations returned non-image content-type: {ctype}")
+    ext = _detect_image_ext(resp.content)
+    if not ext:
+        raise ValueError("Pollinations response failed image validation")
+    return resp.content
+
+
+# ---------------------------------------------------------------------------
+# Provider: Hugging Face Inference
+# ---------------------------------------------------------------------------
+
+_HF_MODELS = [
+    "black-forest-labs/FLUX.1-schnell",
+    "stabilityai/stable-diffusion-xl-base-1.0",
+]
+
+
+async def _fetch_huggingface(
+    client: httpx.AsyncClient,
+    prompt: str,
+    seed: int,
+) -> bytes | None:
+    api_key = os.environ.get("HUGGINGFACE_API_KEY", "").strip()
+    if not api_key:
+        return None
+
+    headers = {"Authorization": f"Bearer {api_key}"}
+    last_exc: Exception | None = None
+
+    for model in _HF_MODELS:
+        try:
+            resp = await client.post(
+                f"https://api-inference.huggingface.co/models/{model}",
+                headers=headers,
+                json={
+                    "inputs": prompt[:500],
+                    "parameters": {"seed": seed},
+                },
+            )
+            if resp.status_code in (429, 500, 502, 503):
+                # Model loading / rate limited — try next model
+                last_exc = httpx.HTTPStatusError(
+                    f"HF {model} status {resp.status_code}",
+                    request=resp.request,
+                    response=resp,
+                )
+                continue
+            resp.raise_for_status()
+            ext = _detect_image_ext(resp.content)
+            if not ext:
+                raise ValueError(f"HF {model} response failed image validation")
+            return resp.content
+        except Exception as exc:  # noqa: BLE001
+            last_exc = exc
+            continue
+
+    if last_exc:
+        raise last_exc
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Public API
+# ---------------------------------------------------------------------------
+
+
+class ImageResult(dict):
+    """Per-variant result: status is 'success' or 'error' — never ambiguous."""
+
+
+async def generate_image(
+    prompt: str,
+    width: int = 1280,
+    height: int = 720,
+    seed: int | None = None,
+    max_retries: int = 3,
+) -> dict:
+    """Generate ONE image variant with retries and validation.
+
+    Returns a dict::
+
+        {
+            "status": "success" | "error",
+            "url": "/api/images/media/<file>" | None,
+            "provider": "pollinations" | "huggingface" | None,
+            "seed": int,
+            "width": int,
+            "height": int,
+            "prompt": str,
+            "error": str | None,
+        }
+    """
+    seed = seed if seed is not None else random.randint(1, 999_999)
+    providers = ["pollinations"]
+    if os.environ.get("HUGGINGFACE_API_KEY", "").strip():
+        providers.append("huggingface")
+
+    base = {
+        "seed": seed,
+        "width": width,
+        "height": height,
+        "prompt": prompt,
+        "url": None,
+        "provider": None,
+        "error": None,
+    }
+
+    timeout = httpx.Timeout(90.0, connect=15.0)
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+        for attempt in range(max_retries):
+            for provider in providers:
+                try:
+                    if provider == "pollinations":
+                        content = await _fetch_pollinations(
+                            client, prompt, width, height, seed
+                        )
+                    else:
+                        content = await _fetch_huggingface(client, prompt, seed)
+                        if content is None:
+                            continue
+
+                    ext = _detect_image_ext(content) or ".jpg"
+                    url = _store_image(content, ext)
+                    return {
+                        **base,
+                        "status": "success",
+                        "url": url,
+                        "provider": provider,
+                        "error": None,
+                    }
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning(
+                        "image_gen attempt %d provider=%s failed: %s",
+                        attempt + 1, provider, exc,
+                    )
+                    base["error"] = str(exc)[:300]
+                    # Try the next provider, then the next retry attempt.
+
+            # Exponential backoff between attempts: 1s, 2s, 4s
+            if attempt < max_retries - 1:
+                await asyncio.sleep(2 ** attempt)
+
+    return {**base, "status": "error", "url": None, "provider": None}
+
+
+async def generate_variants(
+    prompt: str,
+    width: int,
+    height: int,
+    count: int,
+    style_suffix: str = "",
+) -> list[dict]:
+    """Generate `count` INDEPENDENT variants concurrently.
+
+    Each variant gets its own unique seed and its own request/retry cycle.
+    """
+    full_prompt = f"{prompt}, {style_suffix}" if style_suffix else prompt
+
+    async def _one(i: int) -> dict:
+        return await generate_image(
+            prompt=full_prompt,
+            width=width,
+            height=height,
+            seed=random.randint(1, 999_999),
+        )
+
+    results = await asyncio.gather(*[_one(i) for i in range(count)])
+    for i, r in enumerate(results):
+        r["index"] = i
+    return list(results)

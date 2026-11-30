@@ -63,3 +63,6 @@ backend/data/*.json
 
 # Large data files (> 5 MB)
 *.csv
+
+# Generated AI images (runtime artifacts)
+backend/data/generated/

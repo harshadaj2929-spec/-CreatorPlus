@@ -39,6 +39,9 @@ services:
       - key: HUGGINGFACE_API_KEY
         sync: false
 
+      - key: POLLINATIONS_TOKEN
+        sync: false   # optional — raises Pollinations rate limits
+
       - key: CORS_ORIGINS
         sync: false   # https://your-app.vercel.app,http://localhost:5173
 

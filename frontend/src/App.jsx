@@ -8,7 +8,10 @@ import Layout from './components/Layout';
 // Pages
 import Dashboard from './pages/Dashboard';
 import TrendExplorer from './pages/TrendExplorer';
+import AgentStudio from './pages/AgentStudio';
 import ContentStudio from './pages/ContentStudio';
+import ThumbnailStudio from './pages/ThumbnailStudio';
+import ImageStudio from './pages/ImageStudio';
 import CalendarDrafts from './pages/CalendarDrafts';
 import CommentInsights from './pages/CommentInsights';
 import Settings from './pages/Settings';
@@ -23,7 +26,10 @@ export default function App() {
               <Route path="/" element={<Layout />}>
                 <Route index element={<Dashboard />} />
                 <Route path="trends" element={<TrendExplorer />} />
-                <Route path="studio" element={<ContentStudio />} />
+                <Route path="studio" element={<AgentStudio />} />
+                <Route path="templates" element={<ContentStudio />} />
+                <Route path="thumbnails" element={<ThumbnailStudio />} />
+                <Route path="images" element={<ImageStudio />} />
                 <Route path="drafts" element={<CalendarDrafts />} />
                 <Route path="comments" element={<CommentInsights />} />
                 <Route path="settings" element={<Settings />} />

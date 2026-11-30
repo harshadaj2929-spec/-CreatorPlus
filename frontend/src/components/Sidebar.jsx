@@ -10,6 +10,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Sparkles,
+  Image,
+  Images,
+  LayoutTemplate,
 } from 'lucide-react';
 
 const NAV_GROUPS = [
@@ -17,6 +20,9 @@ const NAV_GROUPS = [
     group: 'Create',
     items: [
       { path: '/studio', label: 'AI Studio', icon: Sparkles, badge: 'AI' },
+      { path: '/thumbnails', label: 'Thumbnails', icon: Image },
+      { path: '/images', label: 'Image Studio', icon: Images },
+      { path: '/templates', label: 'Quick Templates', icon: LayoutTemplate },
       { path: '/drafts', label: 'Content Library', icon: Calendar },
     ],
   },

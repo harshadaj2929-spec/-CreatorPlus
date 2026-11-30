@@ -87,6 +87,21 @@ export const deleteDraft = (draftId) =>
     method: 'DELETE',
   });
 
+// ----------------- Images (thumbnails & platform creatives) -----------------
+export const getImageConfig = () => request('/api/images/config');
+
+export const generateThumbnail = (payload) =>
+  request('/api/images/thumbnail', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+
+export const generatePlatformImage = (payload) =>
+  request('/api/images/generate', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+
 // ----------------- Comments -----------------
 export const getComments = (platform = 'all', sentiment = 'all', theme = 'all', isQuestion = null) => {
   let query = `/api/comments?platform=${platform}&sentiment=${sentiment}&theme=${theme}`;

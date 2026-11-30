@@ -27,12 +27,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.services import data_access
 from backend.routers import (
+    agents,
     dashboard,
     trends,
     content,
     drafts,
     comments,
     settings,
+    images,
 )
 
 app = FastAPI(
@@ -57,12 +59,14 @@ app.add_middleware(
 )
 
 # Core routers (always present)
+app.include_router(agents.router)
 app.include_router(dashboard.router)
 app.include_router(trends.router)
 app.include_router(content.router)
 app.include_router(drafts.router)
 app.include_router(comments.router)
 app.include_router(settings.router)
+app.include_router(images.router)
 
 
 @app.get("/")

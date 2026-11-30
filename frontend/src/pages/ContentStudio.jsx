@@ -22,7 +22,8 @@ import {
   HelpCircle,
   Hash,
   Flame,
-  ArrowRight
+  ArrowRight,
+  Calendar as CalendarIcon
 } from 'lucide-react';
 
 export default function ContentStudio() {
@@ -83,7 +84,7 @@ export default function ContentStudio() {
 
   // Tournament removed — replaced by Agentic Pipeline (/studio → AI agents, Step 2)
 
-  const handleSaveDraft = async () => {
+  const handleSaveDraft = async (status = 'drafted', scheduledDate = null) => {
     if (!content) return;
     try {
       const titleToSave =
@@ -95,18 +96,30 @@ export default function ContentStudio() {
       await createDraft({
         platform,
         title: titleToSave,
-        status: 'drafted',
+        status,
+        scheduled_date: scheduledDate,
         tags: content.tags || content.hashtags || [topic.toLowerCase().replace(/\s+/g, '')],
         language,
         hook: content.hook || content.caption || content.story_post?.slice(0, 120),
         content_payload: content,
       });
       setDraftSaved(true);
-      addToast('Saved to Calendar & Drafts!', 'success');
+      addToast(
+        status === 'scheduled'
+          ? `Scheduled on Content Calendar for ${scheduledDate}`
+          : 'Saved to Calendar & Drafts!',
+        'success'
+      );
       setTimeout(() => setDraftSaved(false), 3000);
     } catch (err) {
       addToast(`Save failed: ${err.message}`, 'error');
     }
+  };
+
+  const handleAddToCalendar = () => {
+    const d = new Date();
+    d.setDate(d.getDate() + 3);
+    handleSaveDraft('scheduled', d.toISOString().slice(0, 10));
   };
 
   const copyToClipboard = (text, sectionId) => {
@@ -265,14 +278,24 @@ export default function ContentStudio() {
                   </span>
                 </div>
 
-                <Button
-                  variant={draftSaved ? 'teal' : 'primary'}
-                  size="sm"
-                  icon={draftSaved ? Check : Save}
-                  onClick={handleSaveDraft}
-                >
-                  {draftSaved ? 'Saved to Drafts!' : 'Save as Draft'}
-                </Button>
+                <div className="flex items-center space-x-2">
+                  <Button
+                    variant={draftSaved ? 'teal' : 'primary'}
+                    size="sm"
+                    icon={draftSaved ? Check : Save}
+                    onClick={() => handleSaveDraft('drafted')}
+                  >
+                    {draftSaved ? 'Saved!' : 'Save as Draft'}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={CalendarIcon}
+                    onClick={handleAddToCalendar}
+                  >
+                    Add to Calendar
+                  </Button>
+                </div>
               </div>
 
               {/* YouTube Format Package */}
