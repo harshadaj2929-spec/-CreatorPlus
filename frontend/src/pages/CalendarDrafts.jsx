@@ -110,8 +110,39 @@ function CalendarView({ drafts, onOpenDraft, onCreateOnDate, onReschedule }) {
         </div>
       </div>
 
-      {/* Weekday header */}
-      <div className="grid grid-cols-7 gap-1.5">
+      {/* Mobile agenda (<640px): list instead of grid */}
+      <div className="sm:hidden space-y-3">
+        {Object.keys(byDay)
+          .sort()
+          .map((key) => (
+            <div key={key}>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#858D9D] mb-1 px-1">
+                {new Date(key + 'T00:00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
+              </div>
+              <div className="space-y-1.5">
+                {(byDay[key] || []).map((d) => (
+                  <button
+                    key={d.draft_id}
+                    onClick={() => onOpenDraft(d)}
+                    className="w-full text-left card p-3 flex items-center gap-3"
+                  >
+                    <div className={`w-2 h-2 rounded-full shrink-0 ${d.status === 'scheduled' ? 'bg-brand-400' : d.status === 'published' ? 'bg-emerald-400' : 'bg-slate-400'}`} />
+                    <div className="flex-1 min-w-0">
+                      <h4 className="text-xs font-semibold text-[#1F2430] dark:text-white truncate">{d.title}</h4>
+                      <span className="text-[10px] text-[#858D9D] capitalize">{d.platform}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        {!Object.keys(byDay).length && (
+          <div className="card p-8 text-center text-xs text-[#858D9D]">No scheduled drafts this month.</div>
+        )}
+      </div>
+
+      {/* Weekday header (desktop) */}
+      <div className="hidden sm:grid grid-cols-7 gap-1.5">
         {DAY_NAMES.map((d) => (
           <div key={d} className="text-center text-[10px] font-bold uppercase tracking-wider text-[#858D9D] py-1">
             {d}
@@ -119,8 +150,8 @@ function CalendarView({ drafts, onOpenDraft, onCreateOnDate, onReschedule }) {
         ))}
       </div>
 
-      {/* Day grid */}
-      <div className="grid grid-cols-7 gap-1.5">
+      {/* Day grid (desktop) */}
+      <div className="hidden sm:grid grid-cols-7 gap-1.5">
         {cells.map((date, idx) => {
           if (!date) return <div key={`pad-${idx}`} className="min-h-[92px] rounded-xl bg-[#FAF9F6]/60 dark:bg-[#0F1420]/40" />;
           const key = dayKey(date);

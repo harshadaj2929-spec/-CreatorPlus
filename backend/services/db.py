@@ -461,3 +461,77 @@ def update_agent_run(run_id: str, data: dict) -> dict:
     except Exception as exc:  # noqa: BLE001
         logger.error("update_agent_run error: %s", exc)
         return {}
+
+
+# ---------------------------------------------------------------------------
+# Drafts & calendar
+# ---------------------------------------------------------------------------
+
+
+def list_drafts(platform: str = "all", status: str = "all") -> list[dict]:
+    """Return drafts, optionally filtered by platform and/or status."""
+    client = get_client()
+    if not _ok(client):
+        return []
+
+    try:
+        query = client.table("drafts").select("*").order("created_at", desc=True)
+        if platform and platform != "all":
+            query = query.eq("platform", platform)
+        if status and status != "all":
+            query = query.eq("status", status)
+        return _safe_data(query.execute())
+    except Exception as exc:  # noqa: BLE001
+        logger.error("list_drafts error: %s", exc)
+        return []
+
+
+def create_draft(data: dict) -> dict:
+    """Insert a new draft row and return it (``{}`` on failure)."""
+    client = get_client()
+    if not _ok(client):
+        return {}
+
+    try:
+        result = client.table("drafts").insert(data).execute()
+        row = _first(result)
+        logger.info("create_draft id=%s", (row or {}).get("id"))
+        return row or {}
+    except Exception as exc:  # noqa: BLE001
+        logger.error("create_draft error: %s", exc)
+        return {}
+
+
+def update_draft(draft_id: str, data: dict) -> dict:
+    """Patch a draft row and return it (``{}`` on failure)."""
+    client = get_client()
+    if not _ok(client):
+        return {}
+
+    try:
+        result = (
+            client.table("drafts")
+            .update(data)
+            .eq("id", draft_id)
+            .execute()
+        )
+        row = _first(result)
+        return row or {}
+    except Exception as exc:  # noqa: BLE001
+        logger.error("update_draft error: %s", exc)
+        return {}
+
+
+def delete_draft(draft_id: str) -> bool:
+    """Delete a draft row. Returns ``True`` when a row was removed."""
+    client = get_client()
+    if not _ok(client):
+        return False
+
+    try:
+        result = client.table("drafts").delete().eq("id", draft_id).execute()
+        rows = _safe_data(result)
+        return len(rows) > 0
+    except Exception as exc:  # noqa: BLE001
+        logger.error("delete_draft error: %s", exc)
+        return False
