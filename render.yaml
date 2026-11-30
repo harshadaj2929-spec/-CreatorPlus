@@ -16,7 +16,10 @@ services:
       # ── Set all of these in the Render dashboard — never commit real values ──
 
       - key: LLM_PROVIDER
-        sync: false   # groq | gemini | mock
+        sync: false   # auto | groq | gemini | mock
+
+      - key: LLM_MODEL
+        sync: false   # optional model override (default openai/gpt-oss-120b)
 
       - key: GROQ_API_KEY
         sync: false
