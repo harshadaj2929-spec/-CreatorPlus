@@ -113,9 +113,15 @@ async def run_tool(tool: str, body: ToolkitRequest, request: Request):
                 status_code=422,
                 detail="Please provide a topic (at least 3 characters).",
             )
-        platform = body.platform if body.platform in {
+        valid_platforms = {
             "youtube", "instagram", "twitter", "linkedin", "tiktok", "blog"
-        } else "instagram"
+        }
+        if body.platform not in valid_platforms:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Invalid platform '{body.platform}'. Valid: {sorted(valid_platforms)}",
+            )
+        platform = body.platform
         tone = body.tone if body.tone in {
             "casual", "professional", "funny", "inspirational", "bold", "educational"
         } else "casual"

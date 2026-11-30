@@ -28,6 +28,17 @@ async function request(endpoint, options = {}) {
     }
     return await res.json();
   } catch (err) {
+    // Render free tier sleeps after inactivity — retry once on network
+    // failure with a longer wait so the first request can wake the server.
+    if (err instanceof TypeError && !options._retried) {
+      await new Promise((r) => setTimeout(r, 4000));
+      return request(endpoint, { ...options, _retried: true });
+    }
+    if (err instanceof TypeError) {
+      throw new Error(
+        'Cannot reach the server — it may be waking up (free hosting sleeps when idle). Please retry in ~30 seconds.'
+      );
+    }
     console.error(`API Error on [${options.method || 'GET'} ${url}]:`, err);
     throw err;
   }
