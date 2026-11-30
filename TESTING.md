@@ -6,6 +6,9 @@
 # Backend API tests (20 tests, mocked LLM + image providers, temp JSON storage)
 venv/Scripts/python -m pytest backend/tests -q
 
+# Frontend tests (Vitest + React Testing Library, mocked API client)
+cd frontend && npm test        # = vitest run
+
 # Frontend production build
 cd frontend && npm run build
 
@@ -38,13 +41,25 @@ Storage isolation: `conftest.py` redirects `data_access.DATA_DIR` to a pytest
 tmp dir — real `backend/data/*.json` is never touched. LLM is forced to mock
 via `LLM_PROVIDER=mock`; image providers are monkeypatched — no API quota used.
 
-## Manual / frontend checks
+## Frontend tests (`frontend/src/test/smoke.test.jsx`)
+
+| Case | Covers | Status |
+|------|--------|--------|
+| Toolkit renders 4 tabs | Repurpose/Hooks/Captions/SEO tab bar | ✅ pass |
+| Toolkit mocked results | `runToolkitTool` mock → hooks render | ✅ pass |
+| Calendar view | drafts render on scheduled date (Board/List/Calendar toggle) | ✅ pass |
+
+Run with `cd frontend && npm test`. Providers (Theme/Toast/Platform) are
+wrapped; `apiClient` is fully mocked — no network calls.
+
+## Manual checks performed
 
 Verified live in the browser (localhost:5173): Dashboard, AI Studio pipeline,
 Creator Toolkit (all 4 tabs, real Groq output), Calendar & Drafts
 (Board/List/Calendar + drag-drop), Thumbnail Studio, Image Studio
-(per-variant states, retry, download).
+(per-variant states, retry, download). E2E flow "Repurpose → Save All to
+Drafts → Calendar → persists" verified via API + UI.
 
-Frontend unit/E2E tests (Vitest + React Testing Library, Playwright) are **not
-yet added** — recommended follow-up. The E2E flow "Repurpose → Save All to
-Drafts → Calendar → persists" was verified manually via the API and UI.
+Not yet covered: Playwright browser E2E, per-page smoke tests for
+Dashboard/Trends/AgentStudio/ThumbnailStudio/ImageStudio/CommentInsights/
+Settings (pages verified manually instead).
