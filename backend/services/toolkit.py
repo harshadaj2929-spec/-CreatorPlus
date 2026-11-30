@@ -38,9 +38,9 @@ async def structured_call(
     On malformed JSON / schema mismatch, appends the schema and retries once.
     Returns ``(instance, tokens_approx, provider)``.
     """
-    provider = llm_service.get_active_provider()
     response_text = await llm_service.complete(prompt=prompt, system=system)
     tokens = len(response_text) // 4
+    provider = llm_service.get_last_provider()
 
     for attempt in range(2):
         try:
@@ -59,6 +59,7 @@ async def structured_call(
             )
             response_text = await llm_service.complete(prompt=prompt, system=system)
             tokens += len(response_text) // 4
+            provider = llm_service.get_last_provider()
 
     raise RuntimeError("structured_call: unreachable")
 

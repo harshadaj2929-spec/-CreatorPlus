@@ -54,11 +54,30 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 _GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
-_GROQ_DEFAULT_MODEL = "llama-3.3-70b-versatile"
-_GEMINI_DEFAULT_MODEL = "gemini-1.5-flash"
+_GROQ_DEFAULT_MODEL = os.environ.get("LLM_MODEL", "").strip() or "openai/gpt-oss-120b"
+# Tried in order when the requested model is retired / unavailable (404).
+_GROQ_FALLBACK_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
+
+_GEMINI_DEFAULT_MODEL = "gemini-3.1-flash-lite"
+# Current-generation Gemini models tried via the REST API (the
+# google-generativeai SDK is deprecated and rejects newer model names).
+_GEMINI_FALLBACK_MODELS = [
+    "gemini-3.1-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-flash-lite-latest",
+]
 
 _RATE_LIMIT_STATUS = 429
 _RETRY_DELAY_SECONDS = 2.0
+
+# Tracks which provider actually produced the last completion, so callers
+# can badge mock-fallback output accurately.
+_LAST_PROVIDER = "mock"
+
+
+def get_last_provider() -> str:
+    """Return the provider that produced the most recent completion."""
+    return _LAST_PROVIDER
 
 
 # ---------------------------------------------------------------------------
@@ -125,40 +144,57 @@ async def _complete_groq(
     """
     api_key = os.environ["GROQ_API_KEY"]
     effective_model = model if model != "auto" else _GROQ_DEFAULT_MODEL
+    candidates = [effective_model] + [
+        m for m in _GROQ_FALLBACK_MODELS if m != effective_model
+    ]
 
     messages: list[dict] = []
     if system:
         messages.append({"role": "system", "content": system})
     messages.append({"role": "user", "content": prompt})
 
-    payload = {
-        "model": effective_model,
-        "messages": messages,
-        "max_tokens": max_tokens,
-        "temperature": temperature,
-    }
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
     }
 
+    last_exc: Exception | None = None
     async with httpx.AsyncClient(timeout=60.0) as client:
-        for attempt in range(2):  # 0 = first try, 1 = single retry on 429
-            response = await client.post(_GROQ_ENDPOINT, json=payload, headers=headers)
+        for candidate in candidates:
+            payload = {
+                "model": candidate,
+                "messages": messages,
+                "max_tokens": max_tokens,
+                "temperature": temperature,
+            }
+            try:
+                for attempt in range(2):  # 0 = first try, 1 = single retry on 429
+                    response = await client.post(_GROQ_ENDPOINT, json=payload, headers=headers)
 
-            if response.status_code == _RATE_LIMIT_STATUS and attempt == 0:
-                logger.warning(
-                    "Groq rate-limited (429) – retrying in %.0fs.", _RETRY_DELAY_SECONDS
-                )
-                await asyncio.sleep(_RETRY_DELAY_SECONDS)
-                continue
+                    if response.status_code == _RATE_LIMIT_STATUS and attempt == 0:
+                        logger.warning(
+                            "Groq rate-limited (429) – retrying in %.0fs.", _RETRY_DELAY_SECONDS
+                        )
+                        await asyncio.sleep(_RETRY_DELAY_SECONDS)
+                        continue
 
-            response.raise_for_status()
-            data = response.json()
-            return data["choices"][0]["message"]["content"]
+                    response.raise_for_status()
+                    data = response.json()
+                    return data["choices"][0]["message"]["content"]
+            except httpx.HTTPStatusError as exc:
+                last_exc = exc
+                # Model missing/decommissioned → try next candidate model
+                if exc.response.status_code == 404:
+                    logger.warning("Groq model %r unavailable (404); trying fallback.", candidate)
+                    continue
+                raise
+            except Exception as exc:  # noqa: BLE001
+                last_exc = exc
+                break  # network errors — don't burn through model list
 
-    # Should never reach here, but satisfies type checkers.
-    raise RuntimeError("Groq request failed after retry.")
+    if last_exc:
+        raise last_exc
+    raise RuntimeError("Groq request failed.")
 
 
 async def _complete_gemini(
@@ -168,57 +204,58 @@ async def _complete_gemini(
     max_tokens: int,
     temperature: float,
 ) -> str:
-    """Call the Google Generative AI (Gemini) API.
+    """Call the Gemini generateContent REST endpoint.
 
-    Parameters
-    ----------
-    prompt:
-        The user message.
-    system:
-        Optional system instruction prepended to the prompt.
-    model:
-        Gemini model name.  Defaults to :data:`_GEMINI_DEFAULT_MODEL`.
-    max_tokens:
-        Maximum tokens to generate.
-    temperature:
-        Sampling temperature.
-
-    Returns
-    -------
-    str
-        The model's text response.
-
-    Raises
-    ------
-    Exception
-        Any SDK or network error propagates to the caller.
+    Uses ``https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent``
+    directly (the ``google-generativeai`` SDK is deprecated).  Newer "AQ."
+    style API keys work with the ``key`` query parameter.
     """
-    import google.generativeai as genai  # type: ignore[import]
-
     api_key = os.environ["GEMINI_API_KEY"]
-    genai.configure(api_key=api_key)
-
     effective_model = model if model != "auto" else _GEMINI_DEFAULT_MODEL
-
-    generation_config = genai.types.GenerationConfig(
-        max_output_tokens=max_tokens,
-        temperature=temperature,
-    )
+    candidates = [effective_model] + [
+        m for m in _GEMINI_FALLBACK_MODELS if m != effective_model
+    ]
 
     full_prompt = f"{system}\n\n{prompt}".strip() if system else prompt
+    payload = {
+        "contents": [{"parts": [{"text": full_prompt}]}],
+        "generationConfig": {
+            "maxOutputTokens": max_tokens,
+            "temperature": temperature,
+        },
+    }
 
-    gemini_model = genai.GenerativeModel(effective_model)
+    last_exc: Exception | None = None
+    async with httpx.AsyncClient(timeout=90.0) as client:
+        for candidate in candidates:
+            try:
+                resp = await client.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{candidate}:generateContent",
+                    params={"key": api_key},
+                    json=payload,
+                )
+                if resp.status_code in (404, 429, 500, 502, 503):
+                    last_exc = httpx.HTTPStatusError(
+                        f"Gemini {candidate} status {resp.status_code}",
+                        request=resp.request,
+                        response=resp,
+                    )
+                    continue
+                resp.raise_for_status()
+                data = resp.json()
+                parts = data["candidates"][0]["content"]["parts"]
+                # Skip thought/reasoning parts on thinking models
+                text = "".join(
+                    p.get("text", "") for p in parts if not p.get("thought")
+                )
+                return text
+            except Exception as exc:  # noqa: BLE001
+                last_exc = exc
+                continue
 
-    # google-generativeai does not ship a native async method in all versions;
-    # run the synchronous call in a thread pool to avoid blocking the event loop.
-    loop = asyncio.get_event_loop()
-    response = await loop.run_in_executor(
-        None,
-        lambda: gemini_model.generate_content(
-            full_prompt, generation_config=generation_config
-        ),
-    )
-    return response.text
+    if last_exc:
+        raise last_exc
+    raise RuntimeError("Gemini request failed.")
 
 
 def _complete_mock(prompt: str, system: str) -> str:
@@ -550,11 +587,17 @@ async def complete(
             system="You are a professional content strategist.",
         )
     """
+    global _LAST_PROVIDER
     forced = os.environ.get("LLM_PROVIDER", "").strip().lower()
 
     if forced == "mock":
         logger.info("LLM provider: mock (forced by LLM_PROVIDER env var).")
+        _LAST_PROVIDER = "mock"
         return _complete_mock(prompt, system)
+
+    # Honour LLM_MODEL env override when caller passes "auto"
+    if model == "auto":
+        model = os.environ.get("LLM_MODEL", "").strip() or "auto"
 
     groq_key = os.environ.get("GROQ_API_KEY", "").strip()
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -563,7 +606,8 @@ async def complete(
     if groq_key:
         try:
             result = await _complete_groq(prompt, system, model, max_tokens, temperature)
-            logger.info("LLM provider used: groq (model=%s).", model)
+            logger.info("LLM provider used: groq.")
+            _LAST_PROVIDER = "groq"
             return result
         except Exception as exc:  # noqa: BLE001
             logger.warning("Groq failed (%s); falling back to Gemini.", exc)
@@ -574,11 +618,13 @@ async def complete(
             result = await _complete_gemini(
                 prompt, system, model, max_tokens, temperature
             )
-            logger.info("LLM provider used: gemini (model=%s).", model)
+            logger.info("LLM provider used: gemini.")
+            _LAST_PROVIDER = "gemini"
             return result
         except Exception as exc:  # noqa: BLE001
             logger.warning("Gemini failed (%s); falling back to mock.", exc)
 
     # --- Mock fallback ---
     logger.info("LLM provider used: mock (all real providers unavailable).")
+    _LAST_PROVIDER = "mock"
     return _complete_mock(prompt, system)

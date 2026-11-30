@@ -190,7 +190,6 @@ class BaseAgent:
             after all retries are exhausted.
         """
         effective_system = system or self.system_prompt
-        provider = llm_service.get_active_provider()
 
         # First LLM call.
         response_text: str = await llm_service.complete(
@@ -198,6 +197,11 @@ class BaseAgent:
             system=effective_system,
         )
         tokens_approx: int = len(response_text) // 4
+        provider = (
+            llm_service.get_last_provider()
+            if hasattr(llm_service, "get_last_provider")
+            else llm_service.get_active_provider()
+        )
 
         # No structured output required – return raw text.
         if response_model is None:
@@ -244,6 +248,11 @@ class BaseAgent:
                     system=effective_system,
                 )
                 tokens_approx += len(response_text) // 4
+                provider = (
+                    llm_service.get_last_provider()
+                    if hasattr(llm_service, "get_last_provider")
+                    else llm_service.get_active_provider()
+                )
 
         # Unreachable – loop always raises or returns inside the body.
         raise RuntimeError("_llm_call_with_retry: unexpected exit from retry loop.")
