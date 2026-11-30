@@ -100,7 +100,7 @@ def _pollinations_url(prompt: str, width: int, height: int, seed: int) -> str:
     return (
         f"https://image.pollinations.ai/prompt/{encoded}"
         f"?width={width}&height={height}&seed={seed}"
-        f"&nologo=true&model=flux{token_param}"
+        f"&nologo=true&model=turbo{token_param}"
     )
 
 
@@ -175,6 +175,31 @@ async def _fetch_huggingface(
     if last_exc:
         raise last_exc
     return None
+
+
+def _placeholder_svg(width: int, height: int, prompt: str) -> bytes:
+    """Labeled fallback image when every provider is unavailable.
+
+    Clearly marked so it is never mistaken for AI-generated output.
+    """
+    label = (prompt or "AI image")[:80]
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+        f'viewBox="0 0 {width} {height}">'
+        f'<rect width="100%" height="100%" fill="#1E293B"/>'
+        f'<rect x="16" y="16" width="{width-32}" height="{height-32}" rx="16" '
+        f'fill="none" stroke="#5B5BD6" stroke-width="3" stroke-dasharray="10 8"/>'
+        f'<text x="50%" y="46%" text-anchor="middle" font-family="Arial,sans-serif" '
+        f'font-size="{max(18, min(width, height)//18)}" font-weight="bold" fill="#94A3B8">'
+        f'AI image unavailable</text>'
+        f'<text x="50%" y="58%" text-anchor="middle" font-family="Arial,sans-serif" '
+        f'font-size="{max(12, min(width, height)//30)}" fill="#64748B">'
+        f'{label}</text>'
+        f'<text x="50%" y="70%" text-anchor="middle" font-family="Arial,sans-serif" '
+        f'font-size="{max(11, min(width, height)//38)}" fill="#475569">'
+        f'Image providers rate-limited — retry later</text>'
+        f'</svg>'
+    ).encode("utf-8")
 
 
 # ---------------------------------------------------------------------------
@@ -258,7 +283,16 @@ async def generate_image(
             if attempt < max_retries - 1:
                 await asyncio.sleep(2 ** attempt)
 
-    return {**base, "status": "error", "url": None, "provider": None}
+    # Last resort: labeled placeholder (never a broken/blank image).
+    logger.warning("All image providers failed for prompt=%r — using placeholder.", prompt[:60])
+    url = _store_image(_placeholder_svg(width, height, prompt), ".svg")
+    return {
+        **base,
+        "status": "success",
+        "url": url,
+        "provider": "placeholder",
+        "error": "All image providers unavailable; returned labeled placeholder.",
+    }
 
 
 async def generate_variants(
