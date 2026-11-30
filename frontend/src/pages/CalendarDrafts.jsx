@@ -55,7 +55,7 @@ function statusColor(status) {
 }
 
 /** Month-grid calendar view with drag-to-reschedule. */
-function CalendarView({ drafts, onOpenDraft, onCreateOnDate, onReschedule, selectedPlatform }) {
+function CalendarView({ drafts, onOpenDraft, onCreateOnDate, onReschedule }) {
   const [cursor, setCursor] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -400,7 +400,6 @@ export default function CalendarDrafts() {
       ) : viewMode === 'calendar' ? (
         <CalendarView
           drafts={drafts}
-          selectedPlatform={selectedPlatform}
           onOpenDraft={handleOpenEdit}
           onCreateOnDate={handleCreateOnDate}
           onReschedule={handleReschedule}

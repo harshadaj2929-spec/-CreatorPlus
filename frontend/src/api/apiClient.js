@@ -102,6 +102,13 @@ export const generatePlatformImage = (payload) =>
     body: JSON.stringify(payload),
   });
 
+// ----------------- Creator Toolkit -----------------
+export const runToolkitTool = (tool, payload) =>
+  request(`/api/toolkit/${tool}`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+
 // ----------------- Comments -----------------
 export const getComments = (platform = 'all', sentiment = 'all', theme = 'all', isQuestion = null) => {
   let query = `/api/comments?platform=${platform}&sentiment=${sentiment}&theme=${theme}`;
