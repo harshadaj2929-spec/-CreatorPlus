@@ -35,6 +35,7 @@ from backend.routers import (
     comments,
     settings,
     images,
+    toolkit,
 )
 
 app = FastAPI(
@@ -67,6 +68,7 @@ app.include_router(drafts.router)
 app.include_router(comments.router)
 app.include_router(settings.router)
 app.include_router(images.router)
+app.include_router(toolkit.router)
 
 
 @app.get("/")

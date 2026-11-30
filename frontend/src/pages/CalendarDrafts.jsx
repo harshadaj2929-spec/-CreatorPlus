@@ -12,6 +12,9 @@ import { CardSkeleton } from '../components/ui/Skeleton';
 import EmptyDraftsIllustration from '../assets/illustrations/empty-drafts.svg';
 import {
   Calendar as CalendarIcon,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   CheckCircle,
   FileEdit,
@@ -32,13 +35,195 @@ const STATUS_COLUMNS = [
   { id: 'published', label: 'Published / Live', color: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/50' },
 ];
 
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+function dayKey(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function statusColor(status) {
+  const col = STATUS_COLUMNS.find((c) => c.id === status) || STATUS_COLUMNS[1];
+  // Extract text color classes for small chips
+  return col.color;
+}
+
+/** Month-grid calendar view with drag-to-reschedule. */
+function CalendarView({ drafts, onOpenDraft, onCreateOnDate, onReschedule, selectedPlatform }) {
+  const [cursor, setCursor] = useState(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
+  const [dragOverDay, setDragOverDay] = useState(null);
+
+  const year = cursor.getFullYear();
+  const month = cursor.getMonth();
+  const firstWeekday = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  // Group drafts by scheduled date
+  const byDay = {};
+  const unscheduled = [];
+  drafts.forEach((d) => {
+    const key = d.scheduled_date?.slice(0, 10);
+    if (key) {
+      (byDay[key] = byDay[key] || []).push(d);
+    } else {
+      unscheduled.push(d);
+    }
+  });
+
+  // Build 6-row (max) grid cells
+  const cells = [];
+  for (let i = 0; i < firstWeekday; i++) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(year, month, d));
+  while (cells.length % 7 !== 0) cells.push(null);
+
+  const todayKey = dayKey(new Date());
+
+  const shiftMonth = (delta) =>
+    setCursor(new Date(year, month + delta, 1));
+
+  return (
+    <div className="space-y-4">
+      {/* Month nav */}
+      <div className="flex items-center justify-between">
+        <h3 className="text-base font-extrabold text-[#1F2430] dark:text-white">
+          {MONTH_NAMES[month]} {year}
+        </h3>
+        <div className="flex items-center space-x-1.5">
+          <Button variant="secondary" size="sm" icon={ChevronLeft} onClick={() => shiftMonth(-1)} />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setCursor(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}
+          >
+            Today
+          </Button>
+          <Button variant="secondary" size="sm" icon={ChevronRight} onClick={() => shiftMonth(1)} />
+        </div>
+      </div>
+
+      {/* Weekday header */}
+      <div className="grid grid-cols-7 gap-1.5">
+        {DAY_NAMES.map((d) => (
+          <div key={d} className="text-center text-[10px] font-bold uppercase tracking-wider text-[#858D9D] py-1">
+            {d}
+          </div>
+        ))}
+      </div>
+
+      {/* Day grid */}
+      <div className="grid grid-cols-7 gap-1.5">
+        {cells.map((date, idx) => {
+          if (!date) return <div key={`pad-${idx}`} className="min-h-[92px] rounded-xl bg-[#FAF9F6]/60 dark:bg-[#0F1420]/40" />;
+          const key = dayKey(date);
+          const items = byDay[key] || [];
+          const isToday = key === todayKey;
+          const isDragTarget = dragOverDay === key;
+
+          return (
+            <div
+              key={key}
+              onClick={() => {
+                if (items.length === 0) onCreateOnDate(key);
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOverDay(key);
+              }}
+              onDragLeave={() => setDragOverDay((k) => (k === key ? null : k))}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOverDay(null);
+                const id = e.dataTransfer.getData('text/draft-id');
+                if (id) onReschedule(id, key);
+              }}
+              className={`min-h-[92px] rounded-xl border p-1.5 space-y-1 transition-colors ${
+                isToday
+                  ? 'border-[#5B5BD6] bg-brand-50/60 dark:bg-brand-950/20'
+                  : 'border-[#E8E6DF] dark:border-[#232B3E] bg-white dark:bg-[#171D2B]'
+              } ${isDragTarget ? 'ring-2 ring-[#5B5BD6] bg-brand-50 dark:bg-brand-950/30' : ''} ${
+                items.length === 0 ? 'cursor-pointer hover:border-[#5B5BD6]/50' : ''
+              }`}
+            >
+              <div className={`text-[11px] font-bold ${isToday ? 'text-[#5B5BD6]' : 'text-[#5B6475] dark:text-[#94A3B8]'}`}>
+                {date.getDate()}
+              </div>
+              <div className="space-y-1">
+                {items.slice(0, 3).map((d) => (
+                  <div
+                    key={d.draft_id}
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData('text/draft-id', d.draft_id);
+                      e.dataTransfer.effectAllowed = 'move';
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenDraft(d);
+                    }}
+                    title={d.title}
+                    className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md border truncate cursor-grab active:cursor-grabbing ${statusColor(d.status)}`}
+                  >
+                    <PlatformBadge platform={d.platform} size="sm" showName={false} />{' '}
+                    {d.title}
+                  </div>
+                ))}
+                {items.length > 3 && (
+                  <div className="text-[10px] text-[#858D9D] font-semibold pl-1">
+                    +{items.length - 3} more
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Unscheduled drafts */}
+      {unscheduled.length > 0 && (
+        <Card className="p-4">
+          <div className="text-xs font-bold uppercase tracking-wider text-[#5B6475] dark:text-[#94A3B8] mb-2.5">
+            Unscheduled ({unscheduled.length})
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {unscheduled.map((d) => (
+              <div
+                key={d.draft_id}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData('text/draft-id', d.draft_id);
+                  e.dataTransfer.effectAllowed = 'move';
+                }}
+                onClick={() => onOpenDraft(d)}
+                title={d.title}
+                className={`text-[11px] font-semibold px-2.5 py-1.5 rounded-xl border cursor-grab active:cursor-grabbing ${statusColor(d.status)}`}
+              >
+                <PlatformBadge platform={d.platform} size="sm" showName={false} /> {d.title}
+              </div>
+            ))}
+          </div>
+          <p className="text-[10px] text-[#858D9D] mt-2">Drag an item onto a day to schedule it.</p>
+        </Card>
+      )}
+    </div>
+  );
+}
+
 export default function CalendarDrafts() {
   const { selectedPlatform, lastRefreshed } = usePlatform();
   const { addToast } = useToast();
   const navigate = useNavigate();
 
   const [drafts, setDrafts] = useState([]);
-  const [viewMode, setViewMode] = useState('board'); // 'board' or 'list'
+  const [viewMode, setViewMode] = useState('board'); // 'board' | 'list' | 'calendar'
   const [statusFilter, setStatusFilter] = useState('all');
   const [loading, setLoading] = useState(true);
 
@@ -88,6 +273,34 @@ export default function CalendarDrafts() {
       fetchDrafts();
     } catch (err) {
       addToast(`Save failed: ${err.message}`, 'error');
+    }
+  };
+
+  const handleCreateOnDate = async (dateKey) => {
+    try {
+      const saved = await createDraft({
+        platform: selectedPlatform !== 'all' ? selectedPlatform : 'youtube',
+        title: 'Untitled draft',
+        status: 'idea',
+        scheduled_date: dateKey,
+        tags: [],
+        language: 'English',
+      });
+      addToast(`Draft created for ${dateKey}`, 'success');
+      fetchDrafts();
+      if (saved) handleOpenEdit(saved);
+    } catch (err) {
+      addToast(`Could not create draft: ${err.message}`, 'error');
+    }
+  };
+
+  const handleReschedule = async (draftId, dateKey) => {
+    try {
+      await updateDraft(draftId, { scheduled_date: dateKey, status: 'scheduled' });
+      addToast(`Rescheduled to ${dateKey}`, 'success');
+      fetchDrafts();
+    } catch (err) {
+      addToast(`Reschedule failed: ${err.message}`, 'error');
     }
   };
 
@@ -145,6 +358,17 @@ export default function CalendarDrafts() {
             >
               <List className="w-4 h-4" />
             </button>
+            <button
+              onClick={() => setViewMode('calendar')}
+              className={`p-1.5 rounded-lg text-xs font-semibold transition ${
+                viewMode === 'calendar'
+                  ? 'bg-white dark:bg-[#262F44] text-[#1F2430] dark:text-white shadow-2xs'
+                  : 'text-[#5B6475] dark:text-[#94A3B8]'
+              }`}
+              title="Calendar view"
+            >
+              <CalendarDays className="w-4 h-4" />
+            </button>
           </div>
 
           <Button
@@ -172,6 +396,14 @@ export default function CalendarDrafts() {
           description="Your creative queue is currently empty. Generate a new script, hook or carousel in the Studio!"
           actionText="Create in Content Studio"
           onAction={() => navigate('/studio')}
+        />
+      ) : viewMode === 'calendar' ? (
+        <CalendarView
+          drafts={drafts}
+          selectedPlatform={selectedPlatform}
+          onOpenDraft={handleOpenEdit}
+          onCreateOnDate={handleCreateOnDate}
+          onReschedule={handleReschedule}
         />
       ) : viewMode === 'board' ? (
         /* Kanban-style Board View */

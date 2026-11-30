@@ -443,6 +443,62 @@ def _build_mock_json(prompt: str) -> dict:
             "blog": platform_mock,
         }
 
+    # Toolkit: Repurposing Engine
+    if "instagram_reels" in p and "linkedin_posts" in p:
+        reel = {
+            "title": "Mock Reel Angle",
+            "script": "Mock reel script: hook, three beats, CTA.",
+            "caption": "Mock reel caption with hashtags.",
+            "hashtags": ["#mock", "#reels", "#content"],
+        }
+        return {
+            "instagram_reels": [reel, {**reel, "title": "Mock Reel Angle 2"}, {**reel, "title": "Mock Reel Angle 3"}],
+            "linkedin_posts": [
+                {"angle": "Story angle", "post": "Mock LinkedIn post 1."},
+                {"angle": "Lesson angle", "post": "Mock LinkedIn post 2."},
+            ],
+            "x_posts": [
+                "Mock X post 1 — punchy takeaway.",
+                "Mock X post 2 — contrarian take.",
+                "Mock X post 3 — quick tip.",
+                "Mock X post 4 — story snippet.",
+                "Mock X post 5 — question CTA.",
+            ],
+            "hooks": [f"Mock hook {i}" for i in range(1, 6)],
+            "captions": {
+                "instagram": "Mock IG caption #mock #content",
+                "linkedin": "Mock LinkedIn caption.",
+                "x": "Mock X caption.",
+                "youtube": "Mock YouTube description.",
+            },
+            "thumbnail_text_ideas": ["Mock Idea 1", "Mock Idea 2", "Mock Idea 3", "Mock Idea 4", "Mock Idea 5"],
+        }
+
+    # Toolkit: Viral Hook Generator
+    if "scroll-stopping hooks" in p:
+        return {"hooks": [f"Mock viral hook #{i} about the topic" for i in range(1, 11)]}
+
+    # Toolkit: Caption & Hashtag Generator
+    if "social captions" in p and '"captions"' in p:
+        return {
+            "captions": [
+                "Mock caption variant 1 with emojis 🚀",
+                "Mock caption variant 2, story-driven",
+                "Mock caption variant 3, question-led",
+            ],
+            "hashtags": ["#mock", "#creator", "#content", "#growth", "#ai", "#tips", "#reels", "#buildinpublic"],
+            "cta": "Save this for later and follow for more!",
+        }
+
+    # Toolkit: SEO & Title Optimizer
+    if "seo-optimised packaging" in p:
+        return {
+            "titles": [f"Mock SEO Title {i} — keyword rich and clickable" for i in range(1, 6)],
+            "description": "Mock meta description under 160 chars, keyword-rich, with a clear value proposition.",
+            "tags": ["mocktag", "testtag", "aitag", "contenttag", "creatortag"],
+            "keywords": ["mock keyword", "primary keyword", "secondary keyword", "long tail keyword", "niche keyword"],
+        }
+
     # Generic fallback
     return {"result": "mock response", "status": "ok"}
 
