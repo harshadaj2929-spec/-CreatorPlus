@@ -5,6 +5,7 @@ import { ThemeProvider } from '../context/ThemeContext';
 import { ToastProvider } from '../context/ToastContext';
 import { PlatformProvider } from '../context/PlatformContext';
 import Toolkit from '../pages/Toolkit';
+import Planner from '../pages/Planner';
 import CalendarDrafts from '../pages/CalendarDrafts';
 import * as api from '../api/apiClient';
 
@@ -51,6 +52,28 @@ describe('Creator Toolkit', () => {
     fireEvent.click(screen.getByRole('button', { name: /generate/i }));
     await waitFor(() => expect(api.runToolkitTool).toHaveBeenCalled());
     await waitFor(() => expect(screen.getByText('Hook one')).toBeInTheDocument());
+  });
+});
+
+describe('AI Content Planner', () => {
+  it('generates and lists plan items from mocked API', async () => {
+    api.runToolkitTool.mockResolvedValue({
+      result: {
+        items: [
+          { date: '2026-12-01', platform: 'instagram', content_type: 'Reel',
+            title: 'Launch teaser', idea: 'Tease the product', hook: 'Wait for it',
+            caption: 'Caption text', hashtags: ['#launch', '#new'] },
+        ],
+      },
+      is_mock: false,
+      provider: 'groq',
+    });
+    wrap(<Planner />);
+    fireEvent.change(screen.getByPlaceholderText(/AI tools for creators/i), { target: { value: 'fitness coaching' } });
+    fireEvent.click(screen.getByRole('button', { name: /generate plan/i }));
+    await waitFor(() => expect(api.runToolkitTool).toHaveBeenCalledWith('planner', expect.any(Object)));
+    await waitFor(() => expect(screen.getByDisplayValue('Launch teaser')).toBeInTheDocument());
+    expect(screen.getByText('Add all to Calendar')).toBeInTheDocument();
   });
 });
 

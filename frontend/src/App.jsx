@@ -13,6 +13,7 @@ import ContentStudio from './pages/ContentStudio';
 import ThumbnailStudio from './pages/ThumbnailStudio';
 import ImageStudio from './pages/ImageStudio';
 import Toolkit from './pages/Toolkit';
+import Planner from './pages/Planner';
 import CalendarDrafts from './pages/CalendarDrafts';
 import CommentInsights from './pages/CommentInsights';
 import Settings from './pages/Settings';
@@ -29,9 +30,16 @@ export default function App() {
                 <Route path="trends" element={<TrendExplorer />} />
                 <Route path="studio" element={<AgentStudio />} />
                 <Route path="templates" element={<ContentStudio />} />
-                <Route path="thumbnails" element={<ThumbnailStudio />} />
-                <Route path="images" element={<ImageStudio />} />
                 <Route path="toolkit" element={<Toolkit />} />
+                <Route path="planner" element={<Planner />} />
+                {import.meta.env.VITE_ENABLE_IMAGES === 'true' && (
+                  <>
+                    <Route path="thumbnails" element={<ThumbnailStudio />} />
+                    <Route path="images" element={<ImageStudio />} />
+                  </>
+                )}
+                <Route path="thumbnails" element={<Navigate to="/" replace />} />
+                <Route path="images" element={<Navigate to="/" replace />} />
                 <Route path="drafts" element={<CalendarDrafts />} />
                 <Route path="comments" element={<CommentInsights />} />
                 <Route path="settings" element={<Settings />} />

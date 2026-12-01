@@ -107,6 +107,21 @@ class SEOOutput(BaseModel):
     keywords: list[str]
 
 
+class PlannerItem(BaseModel):
+    date: str                                  # ISO date YYYY-MM-DD
+    platform: str                              # instagram | youtube | linkedin | x
+    content_type: str                          # Reel | post | thread | video | carousel
+    title: str
+    idea: str                                  # one-line content idea
+    hook: str
+    caption: str
+    hashtags: list[str]                        # 3-5 hashtags
+
+
+class PlannerOutput(BaseModel):
+    items: list[PlannerItem]                   # max 28, spread across days/platforms
+
+
 # ---------------------------------------------------------------------------
 # Prompt builders
 # ---------------------------------------------------------------------------
@@ -203,6 +218,46 @@ def build_seo_prompt(topic: str, platform: str) -> tuple[str, str]:
     return prompt, system
 
 
+def build_planner_prompt(
+    niche: str,
+    audience: str,
+    goal: str,
+    platforms: list[str],
+    posts_per_week: int,
+    weeks: int,
+    tone: str,
+    start_date: str,
+) -> tuple[str, str]:
+    system = (
+        "You are a social media content strategist. You build realistic, "
+        "varied content calendars that mix formats and platforms without "
+        "repeating ideas. Every item must be platform-native and genuinely "
+        "useful to the stated audience.\n\n"
+        "RULES:\n"
+        "- Spread items across the requested weeks and platforms evenly.\n"
+        "- Mix content types (Reel, post, thread, video, carousel).\n"
+        "- Dates must be valid ISO dates (YYYY-MM-DD) starting from the "
+        "provided start date, one item per planned slot.\n"
+        "- Hashtags: 3-5 per item, platform-appropriate.\n"
+        "- IMPORTANT: Return ONLY valid JSON matching the schema. No commentary."
+    )
+    total = posts_per_week * weeks
+    prompt = (
+        f"Create a {weeks}-week content plan ({total} posts total, "
+        f"{posts_per_week} posts/week) for the niche: {niche}\n"
+        f"Target audience: {audience}\n"
+        f"Goal: {goal}\n"
+        f"Platforms (rotate across them): {', '.join(platforms)}\n"
+        f"Tone: {tone}\n"
+        f"Start date: {start_date}\n\n"
+        f"Return JSON: {{\"items\": [ ... ]}} with exactly {min(total, 28)} items. "
+        "Each item: {date, platform, content_type, title, idea, hook, caption, "
+        "hashtags[3-5]}. Vary hooks, angles and content types — no two items "
+        "should teach the same thing."
+    )
+    return prompt, system
+
+
 # Registry used by the router
 TOOLS = {
     "repurpose": {
@@ -223,6 +278,11 @@ TOOLS = {
     "seo": {
         "model": SEOOutput,
         "build": build_seo_prompt,
+        "max_input": 500,
+    },
+    "planner": {
+        "model": PlannerOutput,
+        "build": build_planner_prompt,
         "max_input": 500,
     },
 }

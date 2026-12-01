@@ -14,6 +14,7 @@ import {
   Images,
   LayoutTemplate,
   Wrench,
+  CalendarDays,
 } from 'lucide-react';
 
 const NAV_GROUPS = [
@@ -21,9 +22,14 @@ const NAV_GROUPS = [
     group: 'Create',
     items: [
       { path: '/studio', label: 'AI Studio', icon: Sparkles, badge: 'AI' },
-      { path: '/thumbnails', label: 'Thumbnails', icon: Image },
-      { path: '/images', label: 'Image Studio', icon: Images },
+      ...(import.meta.env.VITE_ENABLE_IMAGES === 'true'
+        ? [
+            { path: '/thumbnails', label: 'Thumbnails', icon: Image },
+            { path: '/images', label: 'Image Studio', icon: Images },
+          ]
+        : []),
       { path: '/toolkit', label: 'Creator Toolkit', icon: Wrench, badge: 'AI' },
+      { path: '/planner', label: 'AI Content Planner', icon: CalendarDays, badge: 'AI' },
       { path: '/templates', label: 'Quick Templates', icon: LayoutTemplate },
       { path: '/drafts', label: 'Content Library', icon: Calendar },
     ],

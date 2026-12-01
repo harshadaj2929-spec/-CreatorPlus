@@ -4,6 +4,7 @@ import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
+os.environ.setdefault("ENABLE_IMAGES", "true")  # keep image routes in tests
 
 
 @pytest.fixture(autouse=True)

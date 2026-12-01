@@ -69,7 +69,20 @@ without Supabase, and cold-start latency on free hosting.
 A: Direct publishing APIs (YouTube/LinkedIn/Meta), analytics feedback into
 the Critic agent, A/B hook testing, and team workspaces.
 
-**Q10. How is security handled?**
+**Q10. How does the Content Planner work?**
+A: It calls the same structured-call pipeline as the other toolkit tools —
+a prompt template builds a Pydantic-validated JSON calendar (date, platform,
+content type, title, idea, hook, caption, hashtags), capped at 28 items and
+spread across platforms/days. Results save straight into drafts via the
+existing drafts API.
+
+**Q11. Why is image generation disabled by default?**
+A: Free image APIs (Pollinations anonymous tier) are aggressively rate-limited
+from cloud hosting IPs, so live demos mostly produced placeholders. The code
+remains behind `VITE_ENABLE_IMAGES`/`ENABLE_IMAGES` flags and can be
+re-enabled with provider keys.
+
+**Q12. How is security handled?**
 A: API keys live only in environment variables (never committed), CORS is
 restricted to configured origins, per-IP rate limiting is enforced, and
 `.env` is git-ignored.

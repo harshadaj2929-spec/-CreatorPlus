@@ -536,6 +536,24 @@ def _build_mock_json(prompt: str) -> dict:
             "keywords": ["mock keyword", "primary keyword", "secondary keyword", "long tail keyword", "niche keyword"],
         }
 
+    # Toolkit: AI Content Planner
+    if "content plan" in p and '"items"' in p:
+        items = []
+        plats = ["instagram", "youtube", "linkedin", "x"]
+        ctypes = ["Reel", "post", "thread", "video", "carousel"]
+        for i in range(1, 13):
+            items.append({
+                "date": f"2026-12-{(i - 1) % 28 + 1:02d}",
+                "platform": plats[i % 4],
+                "content_type": ctypes[i % 5],
+                "title": f"Mock plan item {i}",
+                "idea": f"Mock content idea number {i} for the niche.",
+                "hook": f"Mock hook {i} that stops the scroll.",
+                "caption": f"Mock caption for item {i} with a clear CTA.",
+                "hashtags": ["#mock", "#planner", "#content", f"#idea{i}"],
+            })
+        return {"items": items}
+
     # Generic fallback
     return {"result": "mock response", "status": "ok"}
 

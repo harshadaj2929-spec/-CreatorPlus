@@ -3,7 +3,7 @@
 ## Commands
 
 ```bash
-# Backend API tests (20 tests, mocked LLM + image providers, temp JSON storage)
+# Backend API tests (22 tests, mocked LLM + image providers, temp JSON storage)
 venv/Scripts/python -m pytest backend/tests -q
 
 # Frontend tests (Vitest + React Testing Library, mocked API client)

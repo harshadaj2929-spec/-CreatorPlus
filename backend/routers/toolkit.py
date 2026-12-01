@@ -36,6 +36,13 @@ class ToolkitRequest(BaseModel):
     topic: str = Field(default="", max_length=500)
     platform: str = Field(default="instagram")
     tone: str = Field(default="casual")
+    # Planner-specific fields
+    audience: str = Field(default="general audience", max_length=300)
+    goal: str = Field(default="grow followers", max_length=120)
+    platforms: list[str] = Field(default_factory=lambda: ["instagram", "youtube"])
+    posts_per_week: int = Field(default=4, ge=3, le=7)
+    weeks: int = Field(default=2)
+    start_date: Optional[str] = Field(default=None, max_length=10)
 
 
 # ---------------------------------------------------------------------------
@@ -126,6 +133,30 @@ async def run_tool(tool: str, body: ToolkitRequest, request: Request):
             "casual", "professional", "funny", "inspirational", "bold", "educational"
         } else "casual"
         prompt, system = spec["build"](topic, platform, tone) if tool != "seo" else spec["build"](topic, platform)
+    elif tool == "planner":
+        niche = _sanitize(body.topic)
+        if len(niche) < 3:
+            raise HTTPException(
+                status_code=422,
+                detail="Please provide a niche/topic (at least 3 characters).",
+            )
+        valid_plats = {"instagram", "youtube", "linkedin", "x"}
+        platforms = [p.lower() for p in body.platforms if p.lower() in valid_plats]
+        if not platforms:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Select at least one platform. Valid: {sorted(valid_plats)}",
+            )
+        if body.weeks not in (2, 4):
+            raise HTTPException(status_code=422, detail="Duration must be 2 or 4 weeks.")
+        tone = body.tone if body.tone in {
+            "casual", "professional", "funny", "inspirational", "bold", "educational"
+        } else "casual"
+        start = body.start_date or "today"
+        prompt, system = spec["build"](
+            niche, _sanitize(body.audience), _sanitize(body.goal),
+            platforms, body.posts_per_week, body.weeks, tone, start,
+        )
     else:  # pragma: no cover
         raise HTTPException(status_code=400, detail="Unsupported tool")
 

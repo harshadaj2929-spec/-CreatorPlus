@@ -110,6 +110,49 @@ def test_toolkit_bad_input(client):
     assert r.status_code == 422
 
 
+# ---------------------------------------------------------------- planner
+
+def test_planner_valid(client, monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "mock")
+    r = client.post("/api/toolkit/planner", json={
+        "topic": "AI tools for creators",
+        "audience": "beginner creators",
+        "goal": "grow followers",
+        "platforms": ["instagram", "youtube", "linkedin", "x"],
+        "posts_per_week": 4,
+        "weeks": 2,
+        "tone": "casual",
+        "start_date": "2026-12-01",
+    })
+    assert r.status_code == 200
+    body = r.json()
+    assert body["is_mock"] is True
+    items = body["result"]["items"]
+    assert 1 <= len(items) <= 28
+    for it in items[:3]:
+        assert it["date"] and it["platform"] and it["content_type"]
+        assert it["title"] and it["hook"] and it["caption"]
+        assert 3 <= len(it["hashtags"]) <= 5
+
+
+def test_planner_bad_input(client):
+    # short niche
+    r = client.post("/api/toolkit/planner", json={"topic": "ai"})
+    assert r.status_code == 422
+    # no valid platforms
+    r = client.post("/api/toolkit/planner",
+                    json={"topic": "fitness", "platforms": ["myspace"]})
+    assert r.status_code == 422
+    # bad weeks
+    r = client.post("/api/toolkit/planner",
+                    json={"topic": "fitness", "weeks": 3})
+    assert r.status_code == 422
+    # posts_per_week out of range -> pydantic 422
+    r = client.post("/api/toolkit/planner",
+                    json={"topic": "fitness", "posts_per_week": 10})
+    assert r.status_code == 422
+
+
 # ---------------------------------------------------------------- images
 
 def test_images_config(client):

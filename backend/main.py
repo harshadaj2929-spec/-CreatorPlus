@@ -67,7 +67,8 @@ app.include_router(content.router)
 app.include_router(drafts.router)
 app.include_router(comments.router)
 app.include_router(settings.router)
-app.include_router(images.router)
+if os.environ.get("ENABLE_IMAGES", "false").lower() == "true":
+    app.include_router(images.router)
 app.include_router(toolkit.router)
 
 

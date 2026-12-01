@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAgentStream } from '../hooks/useAgentStream';
 import { createDraft } from '../api/apiClient';
 import { useToast } from '../context/ToastContext';
+const IMAGES_ENABLED = import.meta.env.VITE_ENABLE_IMAGES === 'true';
 import { downloadImage, mediaUrl, slugify } from '../utils/download';
 import PlatformBadge from '../components/PlatformBadge';
 import Card from '../components/ui/Card';
@@ -559,7 +560,7 @@ export default function AgentStudio() {
               )}
 
               {/* Visual assets */}
-              {(visual.thumbnail?.url || visual.post_image?.url) && (
+              {IMAGES_ENABLED && (visual.thumbnail?.url || visual.post_image?.url) && (
                 <Collapsible title="Visual Agent — Generated Images" icon={ImageIcon}>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {[
@@ -680,6 +681,7 @@ export default function AgentStudio() {
               )}
 
               {/* Cross-links to media studios */}
+              {IMAGES_ENABLED && (
               <Card variant="tintedTeal" className="p-5">
                 <div className="text-xs font-bold uppercase tracking-wider text-[#0D9488] dark:text-teal-300 mb-2 flex items-center space-x-2">
                   <ImageIcon className="w-4 h-4" />
@@ -705,6 +707,7 @@ export default function AgentStudio() {
                   </Link>
                 </div>
               </Card>
+              )}
             </div>
           )}
         </div>

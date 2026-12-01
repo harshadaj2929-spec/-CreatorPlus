@@ -8,7 +8,7 @@ Research, Strategy, Writer, Critic, SEO, Visual, Repurpose and Publish — that
 collaborate over Server-Sent Events to turn a short brief into a complete,
 platform-ready content pack. The platform additionally provides standalone AI
 tools for content repurposing, viral hooks, captions/hashtags, SEO optimisation,
-verified AI image and thumbnail generation, and a drafts + content-calendar
+an AI content planner, and a drafts + content-calendar
 system with persistent storage.
 
 ## Objectives
@@ -41,8 +41,7 @@ system with persistent storage.
 
 ## Modules
 
-AI Studio (agent pipeline), Creator Toolkit (4 structured tools), Thumbnail
-Studio, Image Studio, Calendar & Drafts, Trend Explorer, Content Studio,
+AI Studio (agent pipeline), Creator Toolkit (4 structured tools), AI Content Planner, Calendar & Drafts, Trend Explorer, Content Studio,
 Comment Insights, Brand Profile, Settings.
 
 ## Technologies used
@@ -63,14 +62,11 @@ against the deployed URLs.
 ## Results
 
 All application pages load on the live deployment. The Toolkit returns real
-LLM output (Groq). The image pipeline returns verified images with honest
-per-variant success/failure states and a labeled placeholder as a last
-resort, so the UI never displays broken or fake imagery.
+LLM output (Groq). The content planner returns validated structured calendars; image generation remains available behind feature flags.
 
 ## Limitations
 
-- Free-tier rate limits (LLM RPM, image-provider quotas) can produce
-  placeholders or throttling under load.
+- Free-tier rate limits can produce throttling; AI image generation is disabled by default because free image APIs are heavily rate-limited on free hosting.
 - Without Supabase, drafts are stored in ephemeral JSON and reset on Render
   restarts/redeploys.
 - Free hosting cold starts (~30–60 s) are mitigated by a client-side
@@ -78,7 +74,7 @@ resort, so the UI never displays broken or fake imagery.
 
 ## Future scope
 
-Direct platform publishing APIs (YouTube/LinkedIn/Meta), analytics feedback
+Re-enable verified AI image/thumbnail generation with paid/provider keys, direct platform publishing APIs (YouTube/LinkedIn/Meta), analytics feedback
 into the Critic agent, A/B testing of hooks, team workspaces, vector-DB brand
 memory.
 
