@@ -165,6 +165,7 @@ async def run_tool(tool: str, body: ToolkitRequest, request: Request):
             prompt=prompt,
             system=system,
             response_model=spec["model"],
+            max_tokens=spec.get("max_tokens", 2048),
         )
     except Exception as exc:
         logger.error("Toolkit tool '%s' failed: %s", tool, exc)

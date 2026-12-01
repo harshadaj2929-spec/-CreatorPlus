@@ -32,13 +32,14 @@ async def structured_call(
     prompt: str,
     system: str,
     response_model: Type[BaseModel],
+    max_tokens: int = 2048,
 ) -> tuple[BaseModel, int, str]:
     """Call the LLM and validate JSON output against *response_model*.
 
     On malformed JSON / schema mismatch, appends the schema and retries once.
     Returns ``(instance, tokens_approx, provider)``.
     """
-    response_text = await llm_service.complete(prompt=prompt, system=system)
+    response_text = await llm_service.complete(prompt=prompt, system=system, max_tokens=max_tokens)
     tokens = len(response_text) // 4
     provider = llm_service.get_last_provider()
 
@@ -57,7 +58,7 @@ async def structured_call(
             prompt = prompt + (
                 f"\n\nReturn ONLY valid JSON matching this schema:\n{schema_str}"
             )
-            response_text = await llm_service.complete(prompt=prompt, system=system)
+            response_text = await llm_service.complete(prompt=prompt, system=system, max_tokens=max_tokens)
             tokens += len(response_text) // 4
             provider = llm_service.get_last_provider()
 
@@ -284,5 +285,6 @@ TOOLS = {
         "model": PlannerOutput,
         "build": build_planner_prompt,
         "max_input": 500,
+        "max_tokens": 6000,
     },
 }
