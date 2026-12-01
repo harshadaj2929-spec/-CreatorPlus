@@ -59,7 +59,7 @@ STYLE_SUFFIXES: dict[str, str] = {
     "vintage": "vintage retro style, film grain, warm nostalgic tones",
 }
 
-MAX_VARIATIONS = 6
+MAX_VARIATIONS = 2
 
 
 # ---------------------------------------------------------------------------
@@ -69,7 +69,7 @@ MAX_VARIATIONS = 6
 
 class ThumbnailRequest(BaseModel):
     prompt: str = Field(..., min_length=3, max_length=1000)
-    variations: int = Field(default=4, ge=1, le=MAX_VARIATIONS)
+    variations: int = Field(default=2, ge=1, le=MAX_VARIATIONS)
     style: str = Field(default="bold")
     enhance: bool = Field(default=True)
     text_overlay: str = Field(default="", max_length=120)

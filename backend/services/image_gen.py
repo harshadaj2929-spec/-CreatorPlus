@@ -202,6 +202,23 @@ def _placeholder_svg(width: int, height: int, prompt: str) -> bytes:
     ).encode("utf-8")
 
 
+async def _fetch_picsum(
+    client: httpx.AsyncClient,
+    width: int,
+    height: int,
+    seed: int,
+) -> bytes | None:
+    """Real photograph fallback (Lorem Picsum) — free, no key, CORS-safe."""
+    resp = await client.get(
+        f"https://picsum.photos/{width}/{height}?random={seed}",
+        headers={"Accept": "image/*"},
+    )
+    resp.raise_for_status()
+    if "image" not in resp.headers.get("content-type", ""):
+        raise ValueError("Picsum returned non-image content")
+    return resp.content
+
+
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
@@ -234,9 +251,9 @@ async def generate_image(
         }
     """
     seed = seed if seed is not None else random.randint(1, 999_999)
-    providers = ["pollinations"]
+    providers = ["pollinations", "picsum"]
     if os.environ.get("HUGGINGFACE_API_KEY", "").strip():
-        providers.append("huggingface")
+        providers.insert(1, "huggingface")
 
     base = {
         "seed": seed,
@@ -257,10 +274,12 @@ async def generate_image(
                         content = await _fetch_pollinations(
                             client, prompt, width, height, seed
                         )
-                    else:
+                    elif provider == "huggingface":
                         content = await _fetch_huggingface(client, prompt, seed)
                         if content is None:
                             continue
+                    else:  # picsum
+                        content = await _fetch_picsum(client, width, height, seed)
 
                     ext = _detect_image_ext(content) or ".jpg"
                     url = _store_image(content, ext)
@@ -302,21 +321,27 @@ async def generate_variants(
     count: int,
     style_suffix: str = "",
 ) -> list[dict]:
-    """Generate `count` INDEPENDENT variants concurrently.
+    """Generate `count` INDEPENDENT variants — sequentially, max 2 at a time.
 
-    Each variant gets its own unique seed and its own request/retry cycle.
+    Sequential (not parallel) to respect free-tier rate limits; a short
+    delay separates requests. Each variant gets its own unique seed and
+    its own request/retry cycle, so one failure never blocks the others.
     """
+    count = max(1, min(int(count), 2))  # hard cap: 2 per request
     full_prompt = f"{prompt}, {style_suffix}" if style_suffix else prompt
 
-    async def _one(i: int) -> dict:
-        return await generate_image(
-            prompt=full_prompt,
-            width=width,
-            height=height,
-            seed=random.randint(1, 999_999),
+    results: list[dict] = []
+    for i in range(count):
+        if i > 0:
+            await asyncio.sleep(2.5)  # be polite to free-tier quotas
+        results.append(
+            await generate_image(
+                prompt=full_prompt,
+                width=width,
+                height=height,
+                seed=random.randint(1, 999_999),
+            )
         )
-
-    results = await asyncio.gather(*[_one(i) for i in range(count)])
     for i, r in enumerate(results):
         r["index"] = i
     return list(results)

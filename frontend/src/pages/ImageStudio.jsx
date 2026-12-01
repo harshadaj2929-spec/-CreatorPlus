@@ -261,7 +261,7 @@ export default function ImageStudio() {
               <input
                 type="range"
                 min={1}
-                max={6}
+                max={2}
                 value={variations}
                 onChange={(e) => setVariations(Number(e.target.value))}
                 className="w-full accent-[#5B5BD6]"

@@ -40,7 +40,7 @@ export default function ThumbnailStudio() {
   );
   const [textOverlay, setTextOverlay] = useState('');
   const [style, setStyle] = useState('bold');
-  const [variations, setVariations] = useState(4);
+  const [variations, setVariations] = useState(2);
   const [enhance, setEnhance] = useState(true);
 
   const [generating, setGenerating] = useState(false);
@@ -221,13 +221,13 @@ export default function ThumbnailStudio() {
               <input
                 type="range"
                 min={1}
-                max={6}
+                max={2}
                 value={variations}
                 onChange={(e) => setVariations(Number(e.target.value))}
                 className="w-full accent-[#5B5BD6]"
               />
               <div className="flex justify-between text-[10px] text-[#858D9D]">
-                <span>1</span><span>6</span>
+                <span>1</span><span>2</span>
               </div>
             </div>
 
