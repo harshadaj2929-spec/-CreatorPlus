@@ -16,16 +16,27 @@ from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
+# Committed demo dataset — used when the live JSON file is missing or empty
+# (e.g. fresh deploy where backend/data/*.json is git-ignored).
+SEED_DIR = os.path.join(os.path.dirname(__file__), "..", "data_seed")
 
 # Track in-memory or file-based last refreshed timestamp
 LAST_REFRESHED = datetime.now(timezone.utc).isoformat()
 
 def _load_json(filename: str) -> List[Dict[str, Any]]:
     path = os.path.join(DATA_DIR, filename)
-    if not os.path.exists(path):
-        return []
-    with open(path, "r", encoding="utf-8") as f:
-        return json.load(f)
+    data: List[Dict[str, Any]] = []
+    if os.path.exists(path):
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    if data:
+        return data
+    # Fallback: committed demo seed so dashboards never render empty.
+    seed_path = os.path.join(SEED_DIR, filename)
+    if os.path.exists(seed_path):
+        with open(seed_path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return []
 
 def _save_json(filename: str, data: Any) -> None:
     path = os.path.join(DATA_DIR, filename)

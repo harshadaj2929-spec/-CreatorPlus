@@ -68,6 +68,32 @@ export default function Settings() {
         </p>
       </div>
 
+      {/* Creator Profile */}
+      <Card className="p-6 space-y-4">
+        <div>
+          <h2 className="text-base font-bold text-[#1F2430] dark:text-white">Creator Profile</h2>
+          <p className="text-xs text-[#5B6475] dark:text-[#94A3B8] mt-0.5">
+            The name shown in greetings across the app.
+          </p>
+        </div>
+        <div className="max-w-xs">
+          <label className="block text-xs font-bold uppercase tracking-wider text-[#5B6475] dark:text-[#94A3B8] mb-1.5">
+            Display name
+          </label>
+          <input
+            type="text"
+            defaultValue={localStorage.getItem('creator_name') || ''}
+            placeholder="Creator"
+            onBlur={(e) => {
+              const name = e.target.value.trim() || 'Creator';
+              localStorage.setItem('creator_name', name);
+              window.dispatchEvent(new Event('creator-name-changed'));
+            }}
+            className="w-full px-3 py-2 rounded-lg border border-[#E5E2DA] dark:border-[#232B3E] bg-white dark:bg-[#171D2B] text-sm text-[#1F2430] dark:text-white outline-none focus:border-[#5B5BD6]"
+          />
+        </div>
+      </Card>
+
       {/* Theme Selection Section */}
       <Card className="p-6 space-y-4">
         <div>

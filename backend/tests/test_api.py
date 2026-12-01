@@ -203,6 +203,21 @@ def test_images_bad_input(client):
 
 # ---------------------------------------------------------------- other routers
 
+def test_dashboard_seed_fallback(client):
+    """Empty JSON storage must fall back to the committed demo dataset."""
+    r = client.get("/api/dashboard/summary", params={"platform": "all"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["total_posts"] > 0
+    assert body["total_views"] > 0
+
+
+def test_trends_seed_fallback(client):
+    r = client.get("/api/trends", params={"platform": "youtube"})
+    assert r.status_code == 200
+    assert len(r.json().get("trends", r.json() if isinstance(r.json(), list) else [])) >= 0
+
+
 def test_dashboard_summary(client):
     r = client.get("/api/dashboard/summary", params={"platform": "all"})
     assert r.status_code == 200

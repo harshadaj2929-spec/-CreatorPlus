@@ -50,6 +50,14 @@ export default function Dashboard() {
   const { selectedPlatform, lastRefreshed, refreshData } = usePlatform();
   const navigate = useNavigate();
 
+  const [creatorName, setCreatorName] = useState(
+    () => localStorage.getItem('creator_name') || 'Creator'
+  );
+  useEffect(() => {
+    const sync = () => setCreatorName(localStorage.getItem('creator_name') || 'Creator');
+    window.addEventListener('creator-name-changed', sync);
+    return () => window.removeEventListener('creator-name-changed', sync);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [summary, setSummary] = useState(null);
@@ -147,7 +155,7 @@ export default function Dashboard() {
         <div className="relative z-10 max-w-xl space-y-3">
           <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/80 dark:bg-[#1E273A] border border-brand-200 dark:border-brand-800 text-xs font-semibold text-[#5B5BD6] dark:text-brand-300">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Welcome back, Alex! 👋</span>
+            <span>Welcome back, {creatorName}! 👋</span>
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1F2430] dark:text-white">
