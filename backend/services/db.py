@@ -104,7 +104,13 @@ def _ok(client) -> bool:
 def _safe_data(result: Any) -> list[dict]:
     """Extract the ``.data`` list from a Supabase response, or ``[]``."""
     try:
-        return result.data or []
+        data = result.data
+        if data is None:
+            return []
+        # .single() returns a dict, not a list — wrap it
+        if isinstance(data, dict):
+            return [data]
+        return data
     except Exception:  # noqa: BLE001
         return []
 
