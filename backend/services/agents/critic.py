@@ -132,6 +132,8 @@ class CriticAgent(BaseAgent):
         threshold = context.get("threshold", 65)
         writer_output = context.get("writer_output", {})
         revision_count = 0
+        last_score: int | None = None
+        critic_result: AgentOutput | None = None
 
         for _ in range(max_revisions + 1):
             # Score current content
@@ -151,7 +153,20 @@ class CriticAgent(BaseAgent):
                     agent="writer", status="done", data=writer_output
                 ), revision_count
 
+            # Stop early when a revision did not improve the score — another
+            # writer pass is unlikely to help and doubles pipeline latency.
+            if last_score is not None and score <= last_score:
+                logger.info(
+                    "Critic score %d did not improve over %d — accepting current draft.",
+                    score, last_score,
+                )
+                break
+
+            if revision_count >= max_revisions:
+                break
+
             # Need revision — feed critic feedback to writer
+            last_score = score
             revision_count += 1
             logger.info(
                 "Critic score %d < %d — requesting revision %d",

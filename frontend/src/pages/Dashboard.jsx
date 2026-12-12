@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { usePlatform } from '../context/PlatformContext';
 import {
+  getHealth,
   getDashboardSummary,
   getSnapshots,
   getRecentPosts,
@@ -75,13 +76,16 @@ export default function Dashboard() {
     setLoading(true);
     setError(null);
 
-    Promise.all([
-      getDashboardSummary(selectedPlatform),
-      getSnapshots(selectedPlatform, 30),
-      getRecentPosts(selectedPlatform, postTypeFilter, 12),
-      getTopPosts(selectedPlatform, 4),
-      getBottomPosts(selectedPlatform, 4),
-    ])
+    getHealth()
+      .then(() =>
+        Promise.all([
+          getDashboardSummary(selectedPlatform),
+          getSnapshots(selectedPlatform, 30),
+          getRecentPosts(selectedPlatform, postTypeFilter, 12),
+          getTopPosts(selectedPlatform, 4),
+          getBottomPosts(selectedPlatform, 4),
+        ])
+      )
       .then(([sumRes, snapRes, postsRes, topRes, botRes]) => {
         if (!isMounted) return;
         setSummary(sumRes || {});
@@ -132,7 +136,7 @@ export default function Dashboard() {
           Could not load insights
         </h2>
         <p className="text-xs text-[#5B6475] dark:text-[#94A3B8] max-w-sm mx-auto">
-          {error}. Make sure the backend API server is running on port 8000.
+          {error}. The API may still be waking up — wait a few seconds and try again.
         </p>
         <Button variant="primary" size="sm" icon={RefreshCw} onClick={loadData}>
           Try Again

@@ -10,7 +10,24 @@
 
 const BASE_URL = import.meta.env.VITE_API_URL || '';
 
-async function request(endpoint, options = {}) {
+const SAFE_METHODS = new Set(['GET', 'HEAD']);
+const RETRYABLE_STATUS = new Set([502, 503, 504]);
+// Render free instances can take ~30-60s to wake. These waits cover that window.
+const RETRY_DELAYS_MS = [4000, 8000, 15000, 30000, 45000];
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function methodOf(options) {
+  return (options.method || 'GET').toUpperCase();
+}
+
+function isRetryableStatus(status, options) {
+  return RETRYABLE_STATUS.has(status) && SAFE_METHODS.has(methodOf(options));
+}
+
+async function request(endpoint, options = {}, attempt = 0) {
   const url = `${BASE_URL}${endpoint}`;
   const config = {
     headers: {
@@ -24,22 +41,33 @@ async function request(endpoint, options = {}) {
     const res = await fetch(url, config);
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
-      throw new Error(errBody.detail || `Server returned ${res.status}: ${res.statusText}`);
+      const message = errBody.detail || `Server returned ${res.status}: ${res.statusText}`;
+
+      if (isRetryableStatus(res.status, options) && attempt < RETRY_DELAYS_MS.length) {
+        await sleep(RETRY_DELAYS_MS[attempt]);
+        return request(endpoint, options, attempt + 1);
+      }
+
+      throw new Error(message);
     }
     return await res.json();
   } catch (err) {
-    // Render free tier sleeps after inactivity — retry once on network
-    // failure with a longer wait so the first request can wake the server.
-    if (err instanceof TypeError && !options._retried) {
-      await new Promise((r) => setTimeout(r, 4000));
-      return request(endpoint, { ...options, _retried: true });
+    const isNetworkError = err instanceof TypeError;
+    const method = methodOf(options);
+    const canRetryNetwork = isNetworkError && (SAFE_METHODS.has(method) || attempt === 0);
+    const canRetry = attempt < RETRY_DELAYS_MS.length && canRetryNetwork;
+
+    if (canRetry) {
+      await sleep(RETRY_DELAYS_MS[attempt]);
+      return request(endpoint, options, attempt + 1);
     }
-    if (err instanceof TypeError) {
+
+    if (isNetworkError) {
       throw new Error(
         'Cannot reach the server — it may be waking up (free hosting sleeps when idle). Please retry in ~30 seconds.'
       );
     }
-    console.error(`API Error on [${options.method || 'GET'} ${url}]:`, err);
+    console.error(`API Error on [${methodOf(options)} ${url}]:`, err);
     throw err;
   }
 }

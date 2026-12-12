@@ -7,6 +7,7 @@
  */
 
 import { useState, useCallback, useRef } from 'react';
+import { getHealth } from '../api/apiClient';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
@@ -51,6 +52,9 @@ export function useAgentStream() {
     abortRef.current = controller;
 
     try {
+      // Wake the free-tier backend before opening the SSE stream.
+      await getHealth();
+
       const response = await fetch(`${API_URL}/api/agents/run`, {
         method: 'POST',
         headers: {

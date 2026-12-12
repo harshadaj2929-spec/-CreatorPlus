@@ -474,11 +474,15 @@ def update_agent_run(run_id: str, data: dict) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def list_drafts(platform: str = "all", status: str = "all") -> list[dict]:
-    """Return drafts, optionally filtered by platform and/or status."""
+def list_drafts(platform: str = "all", status: str = "all") -> list[dict] | None:
+    """Return drafts, optionally filtered by platform and/or status.
+
+    Returns ``None`` when Supabase is unavailable or the query fails so the
+    caller can fall back to local JSON storage instead of silently hiding data.
+    """
     client = get_client()
     if not _ok(client):
-        return []
+        return None
 
     try:
         query = client.table("drafts").select("*").order("created_at", desc=True)
@@ -489,7 +493,7 @@ def list_drafts(platform: str = "all", status: str = "all") -> list[dict]:
         return _safe_data(query.execute())
     except Exception as exc:  # noqa: BLE001
         logger.error("list_drafts error: %s", exc)
-        return []
+        return None
 
 
 def create_draft(data: dict) -> dict:

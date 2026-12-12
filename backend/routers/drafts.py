@@ -39,17 +39,28 @@ def _use_supabase() -> bool:
     return db.get_client() is not None
 
 
+def _normalize_draft(draft: dict) -> dict:
+    """Expose a consistent ``draft_id`` for both Supabase and JSON rows."""
+    row = dict(draft)
+    row["draft_id"] = row.get("draft_id") or row.get("id")
+    return row
+
+
+def _json_response(drafts: list[dict]) -> dict:
+    return {
+        "metadata": data_access.get_system_metadata(),
+        "total": len(drafts),
+        "drafts": [_normalize_draft(draft) for draft in drafts],
+    }
+
+
 @router.get("")
 def get_drafts(platform: Optional[str] = Query("all"), status: Optional[str] = Query("all")):
     if _use_supabase():
         drafts = db.list_drafts(platform=platform or "all", status=status or "all")
-    else:
-        drafts = data_access.get_drafts(platform=platform or "all", status=status or "all")
-    return {
-        "metadata": data_access.get_system_metadata(),
-        "total": len(drafts),
-        "drafts": drafts
-    }
+        if drafts is not None:
+            return _json_response(drafts)
+    return _json_response(data_access.get_drafts(platform=platform or "all", status=status or "all"))
 
 
 @router.post("")
@@ -57,29 +68,30 @@ def create_draft(req: DraftCreateRequest):
     draft_dict = req.model_dump()
     if _use_supabase():
         saved = db.create_draft(draft_dict)
-        if not saved:
-            raise HTTPException(status_code=502, detail="Failed to save draft to database")
-        return saved
-    return data_access.save_draft(draft_dict)
+        if saved:
+            return _normalize_draft(saved)
+    return _normalize_draft(data_access.save_draft(draft_dict))
 
 
 @router.put("/{draft_id}")
 def update_draft(draft_id: str, req: DraftUpdateRequest):
     updates = {k: v for k, v in req.model_dump().items() if v is not None}
+    updated = None
     if _use_supabase():
         updated = db.update_draft(draft_id, updates)
-    else:
+    if not updated:
         updated = data_access.update_draft(draft_id, updates)
     if not updated:
         raise HTTPException(status_code=404, detail="Draft not found")
-    return updated
+    return _normalize_draft(updated)
 
 
 @router.delete("/{draft_id}")
 def delete_draft(draft_id: str):
+    success = False
     if _use_supabase():
         success = db.delete_draft(draft_id)
-    else:
+    if not success:
         success = data_access.delete_draft(draft_id)
     if not success:
         raise HTTPException(status_code=404, detail="Draft not found")

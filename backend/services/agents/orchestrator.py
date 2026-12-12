@@ -171,8 +171,11 @@ async def run_pipeline(context: dict) -> AsyncGenerator[str, None]:
         try:
             revision_count = 0
             writer_data = pipeline_results["writer"]
+            # Only spend a costly writer revision on clear failures. Scores that
+            # are close to the threshold are accepted to keep the pipeline fast.
+            revision_threshold = max(0, threshold - 5)
 
-            for rev in range(3):  # max 2 revisions + 1 initial review
+            for rev in range(2):  # initial review + at most 1 revision (latency cap)
                 total_llm_calls += 1
                 if total_llm_calls >= MAX_LLM_CALLS_PER_RUN:
                     break
@@ -192,7 +195,7 @@ async def run_pipeline(context: dict) -> AsyncGenerator[str, None]:
                 score = critic_result.data.get("overall_score", 100)
                 passed = critic_result.data.get("passed", True)
 
-                if passed or score >= threshold or rev >= 2:
+                if passed or score >= revision_threshold or rev >= 1:
                     break
 
                 # Revision needed
