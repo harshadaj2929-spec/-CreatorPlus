@@ -141,6 +141,21 @@ export const generatePlatformImage = (payload) =>
     body: JSON.stringify(payload),
   });
 
+// ----------------- AI Thumbnail Generator -----------------
+export const getThumbnailConfig = () => request('/api/thumbnails/config');
+
+export const generateYouTubeThumbnail = (payload) =>
+  request('/api/thumbnails/generate', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+
+export const updateThumbnailHeadline = (payload) =>
+  request('/api/thumbnails/text', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+
 // ----------------- Creator Toolkit -----------------
 export const runToolkitTool = (tool, payload) =>
   request(`/api/toolkit/${tool}`, {

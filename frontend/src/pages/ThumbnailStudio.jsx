@@ -1,87 +1,63 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { generateThumbnail } from '../api/apiClient';
+import {
+  generateYouTubeThumbnail,
+  getThumbnailConfig,
+  updateThumbnailHeadline,
+} from '../api/apiClient';
 import { downloadImage, mediaUrl, slugify } from '../utils/download';
 import { useToast } from '../context/ToastContext';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import {
   AlertTriangle,
-  Image as ImageIcon,
-  Sparkles,
   Download,
+  Image as ImageIcon,
+  Loader2,
   RefreshCw,
+  Sparkles,
   Type,
   Wand2,
-  Loader2,
-  Copy,
-  Check,
 } from 'lucide-react';
-
-const STYLES = [
-  'bold', 'minimal', 'cinematic', 'cartoon',
-  'photorealistic', 'illustration', 'neon', 'vintage',
-];
-
-const PRESET_PROMPTS = [
-  ' shocked face next to a glowing laptop with code on screen, dark room, dramatic rim lighting',
-  'futuristic AI robot assistant waving, neon blue and purple gradient background, 3D render style',
-  'massive red arrow pointing at a simple phone mockup showing a viral video, bright studio lighting',
-  'split screen before and after: messy desk vs clean minimal workspace, warm tones',
-];
 
 export default function ThumbnailStudio() {
   const [searchParams] = useSearchParams();
   const { addToast } = useToast();
 
-  const [prompt, setPrompt] = useState(
-    searchParams.get('prompt') || searchParams.get('topic') || ''
+  const [title, setTitle] = useState(
+    searchParams.get('title') || searchParams.get('topic') || searchParams.get('prompt') || ''
   );
-  const [textOverlay, setTextOverlay] = useState('');
-  const [style, setStyle] = useState('bold');
-  const [variations, setVariations] = useState(2);
-  const [enhance, setEnhance] = useState(true);
+  const [description, setDescription] = useState(searchParams.get('description') || '');
+  const [customHeadline, setCustomHeadline] = useState('');
 
+  const [config, setConfig] = useState(null);
   const [generating, setGenerating] = useState(false);
-  const [variants, setVariants] = useState([]);
-  const [enhancedPrompt, setEnhancedPrompt] = useState('');
-  const [summary, setSummary] = useState(null);
-  const [lastRequest, setLastRequest] = useState(null);
-  const [downloading, setDownloading] = useState(null);
-  const [busyIdx, setBusyIdx] = useState(null);
-  const [copiedIdx, setCopiedIdx] = useState(null);
+  const [updatingText, setUpdatingText] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [result, setResult] = useState(null);
+  const [headlineEdit, setHeadlineEdit] = useState('');
 
-  const runGeneration = async (request) => {
-    const res = await generateThumbnail(request);
-    const list = res.variants || [];
-    setVariants(list);
-    setEnhancedPrompt(res.enhanced_prompt || '');
-    setSummary(res.summary || null);
-    setLastRequest(request);
-    const s = res.summary;
-    if (s && s.failed > 0) {
-      addToast(`${s.succeeded}/${s.total} thumbnails generated — ${s.failed} failed`, 'error');
-    } else {
-      addToast(`${s?.succeeded ?? list.length} thumbnail variation${(s?.succeeded ?? list.length) !== 1 ? 's' : ''} generated`, 'success');
-    }
-  };
+  useEffect(() => {
+    getThumbnailConfig()
+      .then(setConfig)
+      .catch(() => setConfig(null));
+  }, []);
 
-  const handleGenerate = async (e) => {
-    if (e) e.preventDefault();
-    if (!prompt.trim()) {
-      addToast('Enter a prompt first', 'error');
+  const runGenerate = async () => {
+    if (!title.trim()) {
+      addToast('Enter your YouTube video title first', 'error');
       return;
     }
     setGenerating(true);
     try {
-      await runGeneration({
-        prompt: prompt.trim(),
-        variations,
-        style,
-        enhance,
-        text_overlay: textOverlay.trim(),
+      const res = await generateYouTubeThumbnail({
+        title: title.trim(),
+        description: description.trim(),
+        headline: customHeadline.trim() || undefined,
       });
+      setResult(res);
+      setHeadlineEdit(res.headline || '');
+      addToast('Thumbnail generated', 'success');
     } catch (err) {
       addToast(`Generation failed: ${err.message}`, 'error');
     } finally {
@@ -89,55 +65,47 @@ export default function ThumbnailStudio() {
     }
   };
 
-  // Regenerate / retry a single variation through a fresh independent request.
-  const handleVariantAction = async (variant) => {
-    if (!lastRequest) return;
-    setBusyIdx(variant.index);
+  const handleGenerate = (e) => {
+    if (e) e.preventDefault();
+    runGenerate();
+  };
+
+  const handleApplyHeadline = async () => {
+    if (!result?.base_image_url) {
+      addToast('Generate a thumbnail before editing the headline', 'error');
+      return;
+    }
+    if (!headlineEdit.trim()) {
+      addToast('Headline cannot be empty', 'error');
+      return;
+    }
+    setUpdatingText(true);
     try {
-      const res = await generateThumbnail({ ...lastRequest, variations: 1 });
-      const fresh = (res.variants || [])[0];
-      if (fresh) {
-        setVariants((prev) =>
-          prev.map((v) => (v.index === variant.index ? { ...fresh, index: variant.index } : v))
-        );
-        setSummary((prev) =>
-          prev
-            ? {
-                ...prev,
-                succeeded: prev.succeeded + (fresh.status === 'success' ? 1 : 0) - (variant.status === 'success' ? 1 : 0),
-                failed: prev.failed + (fresh.status !== 'success' ? 1 : 0) - (variant.status !== 'success' ? 1 : 0),
-              }
-            : prev
-        );
-        if (fresh.status === 'success') {
-          addToast(`Variation #${variant.index + 1} regenerated`, 'success');
-        } else {
-          addToast(`Variation #${variant.index + 1} still failing: ${fresh.error || 'provider error'}`, 'error');
-        }
-      }
+      const res = await updateThumbnailHeadline({
+        image_url: result.base_image_url,
+        headline: headlineEdit.trim(),
+      });
+      setResult((prev) => ({ ...prev, image_url: res.image_url, headline: res.headline }));
+      addToast('Headline updated', 'success');
     } catch (err) {
-      addToast(`Retry failed: ${err.message}`, 'error');
+      addToast(`Text update failed: ${err.message}`, 'error');
     } finally {
-      setBusyIdx(null);
+      setUpdatingText(false);
     }
   };
 
-  const handleDownload = async (variant) => {
-    if (variant.status !== 'success' || !variant.url) return;
-    setDownloading(variant.index);
+  const handleDownload = async () => {
+    if (!result?.image_url) return;
+    setDownloading(true);
     const ok = await downloadImage(
-      variant.url,
-      `thumbnail_${slugify(textOverlay || prompt, 'thumb')}_${variant.index + 1}.png`
+      result.image_url,
+      `youtube-thumbnail_${slugify(title, 'thumbnail')}.png`
     );
-    setDownloading(null);
+    setDownloading(false);
     if (!ok) addToast('Download blocked — opening image in new tab instead', 'info');
   };
 
-  const copyPrompt = (text, idx) => {
-    navigator.clipboard.writeText(text);
-    setCopiedIdx(idx);
-    setTimeout(() => setCopiedIdx(null), 1500);
-  };
+  const analysis = result?.analysis || {};
 
   return (
     <div className="space-y-8">
@@ -150,29 +118,54 @@ export default function ThumbnailStudio() {
           </span>
         </h1>
         <p className="text-sm text-[#5B6475] dark:text-[#94A3B8] mt-1">
-          Prompt-based YouTube thumbnail generation with multiple variations,
-          previews, regeneration and download. Powered by Pollinations.ai.
+          Paste your video title and description — Gemini understands the content,
+          Cloudflare renders one relevant background, and Pillow adds crisp headline text.
         </p>
       </div>
+
+      {config && !config.configured && (
+        <Card variant="tintedPeach" className="p-4 flex items-start space-x-3">
+          <AlertTriangle className="w-5 h-5 text-orange-500 shrink-0 mt-0.5" />
+          <div className="text-xs text-[#1F2430] dark:text-slate-200">
+            <span className="font-bold">Cloudflare Workers AI is not configured.</span>{' '}
+            Set <code>CLOUDFLARE_ACCOUNT_ID</code> and <code>CLOUDFLARE_API_TOKEN</code>{' '}
+            in Render environment variables to enable image generation.
+          </div>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Controls */}
         <Card className="lg:col-span-4 p-6 space-y-5">
           <h2 className="text-base font-bold text-[#1F2430] dark:text-white flex items-center space-x-2">
             <ImageIcon className="w-4 h-4 text-[#5B5BD6]" />
-            <span>Thumbnail Brief</span>
+            <span>Video Brief</span>
           </h2>
 
           <form onSubmit={handleGenerate} className="space-y-4">
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-[#5B6475] dark:text-[#94A3B8] mb-1.5">
-                Image Prompt
+                Video title <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                maxLength={200}
+                placeholder="e.g. I Tried AI for 30 Days — Here's What Happened"
+                className="w-full bg-[#FAF9F6] dark:bg-[#131825] border border-[#E8E6DF] dark:border-[#232B3E] rounded-xl px-3.5 py-2.5 text-xs text-[#1F2430] dark:text-white focus:outline-none focus:border-[#5B5BD6]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#5B6475] dark:text-[#94A3B8] mb-1.5">
+                Description / script <span className="normal-case font-medium">(recommended)</span>
               </label>
               <textarea
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                rows={4}
-                placeholder="e.g. shocked creator pointing at a glowing AI dashboard, dark studio, dramatic lighting…"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={7}
+                placeholder="Paste your YouTube description, script, or key points. More context = more relevant thumbnail."
                 className="w-full bg-[#FAF9F6] dark:bg-[#131825] border border-[#E8E6DF] dark:border-[#232B3E] rounded-xl px-3.5 py-2.5 text-xs text-[#1F2430] dark:text-white focus:outline-none focus:border-[#5B5BD6] resize-none"
               />
             </div>
@@ -180,67 +173,17 @@ export default function ThumbnailStudio() {
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-[#5B6475] dark:text-[#94A3B8] mb-1.5 flex items-center space-x-1">
                 <Type className="w-3.5 h-3.5 text-[#5B5BD6]" />
-                <span>Text Overlay (optional)</span>
+                <span>Custom headline <span className="normal-case font-medium">(optional)</span></span>
               </label>
               <input
                 type="text"
-                value={textOverlay}
-                onChange={(e) => setTextOverlay(e.target.value)}
-                maxLength={120}
-                placeholder="e.g. 'I Tried AI for 30 Days'"
+                value={customHeadline}
+                onChange={(e) => setCustomHeadline(e.target.value)}
+                maxLength={90}
+                placeholder="Leave blank to let AI write it"
                 className="w-full bg-[#FAF9F6] dark:bg-[#131825] border border-[#E8E6DF] dark:border-[#232B3E] rounded-xl px-3.5 py-2.5 text-xs text-[#1F2430] dark:text-white focus:outline-none focus:border-[#5B5BD6]"
               />
             </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#5B6475] dark:text-[#94A3B8] mb-1.5">
-                Style
-              </label>
-              <div className="grid grid-cols-4 gap-1.5">
-                {STYLES.map((s) => (
-                  <button
-                    type="button"
-                    key={s}
-                    onClick={() => setStyle(s)}
-                    className={`py-1.5 px-1 rounded-lg text-[10px] font-semibold capitalize transition border ${
-                      style === s
-                        ? 'bg-brand-50 dark:bg-brand-950/60 text-[#5B5BD6] dark:text-brand-300 border-[#5B5BD6]'
-                        : 'bg-[#FAF9F6] dark:bg-[#131825] border-[#E8E6DF] dark:border-[#232B3E] text-[#5B6475] dark:text-[#94A3B8] hover:border-slate-300'
-                    }`}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#5B6475] dark:text-[#94A3B8] mb-1.5">
-                Variations: <span className="text-[#5B5BD6]">{variations}</span>
-              </label>
-              <input
-                type="range"
-                min={1}
-                max={2}
-                value={variations}
-                onChange={(e) => setVariations(Number(e.target.value))}
-                className="w-full accent-[#5B5BD6]"
-              />
-              <div className="flex justify-between text-[10px] text-[#858D9D]">
-                <span>1</span><span>2</span>
-              </div>
-            </div>
-
-            <label className="flex items-center space-x-2 text-xs text-[#5B6475] dark:text-[#94A3B8] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={enhance}
-                onChange={(e) => setEnhance(e.target.checked)}
-                className="accent-[#5B5BD6]"
-              />
-              <Wand2 className="w-3.5 h-3.5 text-[#5B5BD6]" />
-              <span>AI-enhance prompt (uses your LLM provider)</span>
-            </label>
 
             <Button
               type="submit"
@@ -250,176 +193,133 @@ export default function ThumbnailStudio() {
               className="w-full"
               icon={Sparkles}
             >
-              {generating ? 'Generating…' : 'Generate Thumbnails'}
+              {generating ? 'Generating…' : 'Generate Thumbnail'}
             </Button>
+            <p className="text-[11px] text-[#858D9D] dark:text-[#64748B] text-center">
+              Generates exactly one 1280×720 thumbnail per request.
+            </p>
           </form>
-
-          {/* Prompt presets */}
-          <div className="pt-2 border-t border-[#E8E6DF] dark:border-[#232B3E]">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-[#858D9D] mb-2">
-              Try a preset
-            </div>
-            <div className="space-y-1.5">
-              {PRESET_PROMPTS.map((p, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => setPrompt(p.trim())}
-                  className="w-full text-left text-[11px] text-[#5B6475] dark:text-[#94A3B8] p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-[#1E2638] transition line-clamp-2"
-                >
-                  {p.trim()}
-                </button>
-              ))}
-            </div>
-          </div>
         </Card>
 
         {/* Results */}
         <div className="lg:col-span-8 space-y-5">
-          {enhancedPrompt && variants.length > 0 && (
-            <Card variant="tintedIndigo" className="p-4">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-[#5B5BD6] dark:text-brand-300 mb-1">
-                Enhanced Prompt
-              </div>
-              <p className="text-xs text-[#1F2430] dark:text-slate-200 leading-relaxed">{enhancedPrompt}</p>
-            </Card>
-          )}
-
-          {summary && variants.length > 0 && (
-            <Card
-              variant={summary.failed > 0 ? 'tintedPeach' : 'tintedTeal'}
-              className="p-4 flex items-center justify-between"
-            >
-              <div className="flex items-center space-x-2">
-                {summary.failed > 0 ? (
-                  <AlertTriangle className="w-4 h-4 text-orange-500" />
-                ) : (
-                  <Check className="w-4 h-4 text-emerald-500" />
-                )}
-                <span className="text-xs font-semibold text-[#1F2430] dark:text-white">
-                  {summary.succeeded} of {summary.total} generated
-                  {summary.failed > 0 && ` — ${summary.failed} failed`}
-                </span>
-              </div>
-              {summary.failed > 0 && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  icon={RefreshCw}
-                  disabled={busyIdx !== null}
-                  onClick={async () => {
-                    for (const v of variants.filter((x) => x.status !== 'success')) {
-                      // eslint-disable-next-line no-await-in-loop
-                      await handleVariantAction(v);
-                    }
-                  }}
-                >
-                  Retry Failed
-                </Button>
-              )}
-            </Card>
-          )}
-
-          {variants.length === 0 && !generating && (
-            <Card className="p-10 text-center">
-              <ImageIcon className="w-10 h-10 text-[#C9C4B8] dark:text-[#3A4358] mx-auto mb-3" />
-              <p className="text-sm font-semibold text-[#5B6475] dark:text-[#94A3B8]">
-                Your thumbnail variations will appear here
-              </p>
-              <p className="text-xs text-[#858D9D] mt-1">
-                Images are generated at 1280×720 by Pollinations.ai — may take up to a minute on first load.
-              </p>
-            </Card>
-          )}
-
           {generating && (
             <Card className="p-10 text-center">
               <Loader2 className="w-8 h-8 text-[#5B5BD6] animate-spin mx-auto mb-3" />
               <p className="text-sm font-semibold text-[#5B6475] dark:text-[#94A3B8]">
-                Preparing {variations} variation{variations > 1 ? 's' : ''}…
+                Analysing your content and rendering one thumbnail…
+              </p>
+              <p className="text-xs text-[#858D9D] mt-1">
+                Gemini Flash → Cloudflare FLUX.1-schnell → Pillow text overlay
               </p>
             </Card>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            {variants.map((v) => (
-              <motion.div
-                key={`${v.index}-${v.seed}`}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3 }}
-              >
-                <Card className="overflow-hidden">
-                  <div className="relative aspect-video bg-[#FAF9F6] dark:bg-[#131825]">
-                    {v.status === 'success' && v.url ? (
-                      <img
-                        src={mediaUrl(v.url)}
-                        alt={`Thumbnail variation ${v.index + 1}`}
-                        className="w-full h-full object-cover"
-                        loading="lazy"
+          {!generating && !result && (
+            <Card className="p-10 text-center">
+              <ImageIcon className="w-10 h-10 text-[#C9C4B8] dark:text-[#3A4358] mx-auto mb-3" />
+              <p className="text-sm font-semibold text-[#5B6475] dark:text-[#94A3B8]">
+                Your AI thumbnail will appear here
+              </p>
+              <p className="text-xs text-[#858D9D] mt-1">
+                The image is generated from your actual video content — not a random template.
+              </p>
+            </Card>
+          )}
+
+          {result && !generating && (
+            <>
+              <Card className="overflow-hidden">
+                <div className="relative aspect-video bg-[#FAF9F6] dark:bg-[#131825]">
+                  <img
+                    src={mediaUrl(result.image_url)}
+                    alt="Generated YouTube thumbnail"
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute top-2 left-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/60 text-white">
+                    1280×720
+                  </div>
+                </div>
+                <div className="p-4 space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <Button
+                      variant="secondary"
+                      icon={RefreshCw}
+                      onClick={runGenerate}
+                      loading={generating}
+                    >
+                      Regenerate
+                    </Button>
+                    <Button
+                      variant="primary"
+                      icon={Download}
+                      onClick={handleDownload}
+                      loading={downloading}
+                    >
+                      Download PNG
+                    </Button>
+                    <div className="text-[11px] text-[#858D9D] dark:text-[#64748B] flex items-center justify-end">
+                      {result.provider} · {result.model}
+                    </div>
+                  </div>
+
+                  <div className="border-t border-[#E8E6DF] dark:border-[#232B3E] pt-4">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-[#5B6475] dark:text-[#94A3B8] mb-1.5">
+                      Edit headline
+                    </label>
+                    <div className="flex items-center space-x-2">
+                      <input
+                        type="text"
+                        value={headlineEdit}
+                        onChange={(e) => setHeadlineEdit(e.target.value)}
+                        maxLength={90}
+                        className="flex-1 bg-[#FAF9F6] dark:bg-[#131825] border border-[#E8E6DF] dark:border-[#232B3E] rounded-xl px-3.5 py-2.5 text-xs text-[#1F2430] dark:text-white focus:outline-none focus:border-[#5B5BD6]"
                       />
-                    ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center">
-                        {busyIdx === v.index ? (
-                          <Loader2 className="w-6 h-6 text-[#5B5BD6] animate-spin mb-2" />
-                        ) : (
-                          <AlertTriangle className="w-6 h-6 text-orange-400 mb-2" />
-                        )}
-                        <span className="text-[11px] font-semibold text-[#5B6475] dark:text-[#94A3B8]">
-                          {busyIdx === v.index ? 'Generating…' : 'Generation failed'}
-                        </span>
-                        {v.error && (
-                          <span className="text-[10px] text-[#858D9D] mt-1 line-clamp-2" title={v.error}>
-                            {v.error}
-                          </span>
-                        )}
+                      <Button
+                        variant="teal"
+                        icon={updatingText ? Loader2 : Wand2}
+                        onClick={handleApplyHeadline}
+                        loading={updatingText}
+                      >
+                        Apply
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </Card>
+
+              {(analysis.topic || analysis.visual_concept) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {analysis.topic && (
+                    <Card variant="tintedIndigo" className="p-4">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#5B5BD6] dark:text-brand-300 mb-1">
+                        Topic
                       </div>
-                    )}
-                    <div className="absolute top-2 left-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-black/60 text-white">
-                      #{v.index + 1}
-                    </div>
-                  </div>
-                  <div className="p-3 space-y-2">
-                    <p className="text-[10px] text-[#858D9D] font-mono truncate" title={v.prompt}>
-                      {v.status === 'success' ? `seed ${v.seed} · ${v.width}×${v.height}${v.provider ? ` · ${v.provider}` : ''}` : `seed ${v.seed}`}
-                    </p>
-                    <div className="flex items-center space-x-1.5">
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        icon={Download}
-                        onClick={() => handleDownload(v)}
-                        disabled={v.status !== 'success' || !v.url}
-                        loading={downloading === v.index}
-                        className="flex-1"
-                      >
-                        Download
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        icon={busyIdx === v.index ? Loader2 : RefreshCw}
-                        onClick={() => handleVariantAction(v)}
-                        disabled={busyIdx !== null}
-                        title={v.status === 'success' ? 'Regenerate with a new seed' : 'Retry generation'}
-                      >
-                        {v.status === 'success' ? 'Regen' : 'Retry'}
-                      </Button>
-                      {v.prompt && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          icon={copiedIdx === v.index ? Check : Copy}
-                          onClick={() => copyPrompt(v.prompt, v.index)}
-                          title="Copy prompt"
-                        />
-                      )}
-                    </div>
-                  </div>
-                </Card>
-              </motion.div>
-            ))}
-          </div>
+                      <p className="text-xs text-[#1F2430] dark:text-slate-200">{analysis.topic}</p>
+                    </Card>
+                  )}
+                  {analysis.audience && (
+                    <Card variant="tintedTeal" className="p-4">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#0D9488] dark:text-teal-300 mb-1">
+                        Audience
+                      </div>
+                      <p className="text-xs text-[#1F2430] dark:text-slate-200">{analysis.audience}</p>
+                    </Card>
+                  )}
+                  {analysis.visual_concept && (
+                    <Card className="p-4 sm:col-span-2">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#858D9D] mb-1">
+                        Visual concept
+                      </div>
+                      <p className="text-xs text-[#1F2430] dark:text-slate-200 leading-relaxed">
+                        {analysis.visual_concept}
+                      </p>
+                    </Card>
+                  )}
+                </div>
+              )}
+            </>
+          )}
         </div>
       </div>
     </div>

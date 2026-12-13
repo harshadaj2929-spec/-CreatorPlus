@@ -49,6 +49,16 @@ def _store_image(content: bytes, ext: str) -> str:
     return f"{MEDIA_PREFIX}{name}"
 
 
+def store_image(content: bytes, ext: str) -> str:
+    """Public wrapper for persisting generated image bytes."""
+    return _store_image(content, ext)
+
+
+def detect_image_ext(content: bytes) -> str | None:
+    """Public wrapper for image magic-byte validation."""
+    return _detect_image_ext(content)
+
+
 def _prune_old_files() -> None:
     """Keep the directory bounded — delete oldest files beyond the cap."""
     try:

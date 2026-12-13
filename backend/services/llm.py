@@ -558,6 +558,17 @@ def _build_mock_json(prompt: str) -> dict:
     return {"result": "mock response", "status": "ok"}
 
 
+async def complete_with_gemini(
+    prompt: str,
+    system: str = "",
+    model: str = "auto",
+    max_tokens: int = 1200,
+    temperature: float = 0.4,
+) -> str:
+    """Generate a completion using Gemini only (no Groq fallback)."""
+    return await _complete_gemini(prompt, system, model, max_tokens, temperature)
+
+
 # ---------------------------------------------------------------------------
 # Public entry point
 # ---------------------------------------------------------------------------

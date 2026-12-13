@@ -37,6 +37,7 @@ from backend.routers import (
     images,
     toolkit,
     brand,
+    thumbnails,
 )
 
 app = FastAPI(
@@ -69,6 +70,7 @@ app.include_router(drafts.router)
 app.include_router(comments.router)
 app.include_router(settings.router)
 app.include_router(brand.router)
+app.include_router(thumbnails.router)
 if os.environ.get("ENABLE_IMAGES", "false").lower() == "true":
     app.include_router(images.router)
 app.include_router(toolkit.router)

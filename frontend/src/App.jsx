@@ -32,13 +32,10 @@ export default function App() {
                 <Route path="templates" element={<ContentStudio />} />
                 <Route path="toolkit" element={<Toolkit />} />
                 <Route path="planner" element={<Planner />} />
+                <Route path="thumbnails" element={<ThumbnailStudio />} />
                 {import.meta.env.VITE_ENABLE_IMAGES === 'true' && (
-                  <>
-                    <Route path="thumbnails" element={<ThumbnailStudio />} />
-                    <Route path="images" element={<ImageStudio />} />
-                  </>
+                  <Route path="images" element={<ImageStudio />} />
                 )}
-                <Route path="thumbnails" element={<Navigate to="/" replace />} />
                 <Route path="images" element={<Navigate to="/" replace />} />
                 <Route path="drafts" element={<CalendarDrafts />} />
                 <Route path="comments" element={<CommentInsights />} />

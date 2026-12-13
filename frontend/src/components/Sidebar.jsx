@@ -22,11 +22,9 @@ const NAV_GROUPS = [
     group: 'Create',
     items: [
       { path: '/studio', label: 'AI Studio', icon: Sparkles, badge: 'AI' },
+      { path: '/thumbnails', label: 'Thumbnail Studio', icon: Image, badge: 'AI' },
       ...(import.meta.env.VITE_ENABLE_IMAGES === 'true'
-        ? [
-            { path: '/thumbnails', label: 'Thumbnails', icon: Image },
-            { path: '/images', label: 'Image Studio', icon: Images },
-          ]
+        ? [{ path: '/images', label: 'Image Studio', icon: Images }]
         : []),
       { path: '/toolkit', label: 'Creator Toolkit', icon: Wrench, badge: 'AI' },
       { path: '/planner', label: 'AI Content Planner', icon: CalendarDays, badge: 'AI' },

@@ -23,7 +23,7 @@ output saveable to drafts and a content calendar.
 |------|--------------|
 | **AI Studio** (`/studio`) | 8-agent SSE pipeline: Research → Strategy → Writer → Critic → SEO → Visual → Repurpose → Publish. Live agent progress, per-agent result panels, JSON pack export, Save-to-Drafts / Add-to-Calendar. |
 | **Creator Toolkit** (`/toolkit`) | Repurposing Engine (1 script → 3 IG Reels, 2 LinkedIn posts, 5 X posts, 5 hooks, captions+hashtags, thumbnail text ideas), Viral Hook Generator (10 hooks), Caption & Hashtag Generator, SEO & Title Optimizer — all structured JSON with copy/save actions. |
-| **Thumbnail Studio** (`/thumbnails`) | Prompt-based YouTube thumbnails, style presets, 1–2 verified variations, per-image regenerate/download. |
+| **Thumbnail Studio** (`/thumbnails`) | AI YouTube thumbnail generator: Gemini Flash analyses title/description, Cloudflare Workers AI (FLUX.1-schnell) renders one relevant 1280×720 background, Pillow overlays exact headline text. Regenerate, edit headline, download PNG. |
 | **Image Studio** (`/images`) | Platform-correct images for YouTube, LinkedIn, Instagram (feed/story), X (post/square); verified generation, honest per-variant states. |
 | **Calendar & Drafts** (`/drafts`) | Kanban board, list view, and month calendar with drag-and-drop scheduling; drafts persist via Supabase or local JSON. |
 | **Trend Explorer, Insights, Content Studio, Brand Profile, Settings** | Live trends (Tavily/YouTube), comment sentiment, template generator, brand voice, provider status. |
