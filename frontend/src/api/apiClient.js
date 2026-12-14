@@ -27,6 +27,25 @@ function isRetryableStatus(status, options) {
   return RETRYABLE_STATUS.has(status) && SAFE_METHODS.has(methodOf(options));
 }
 
+export function getErrorMessage(value) {
+  if (value == null || value === '') return '';
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) {
+    return value.map(getErrorMessage).filter(Boolean).join('; ');
+  }
+  if (typeof value === 'object') {
+    if (value instanceof Error) return value.message || '';
+    const nested = value.message || value.msg || value.error || value.detail;
+    if (nested && nested !== value) return getErrorMessage(nested);
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return String(value);
+    }
+  }
+  return String(value);
+}
+
 async function request(endpoint, options = {}, attempt = 0) {
   const url = `${BASE_URL}${endpoint}`;
   const config = {
@@ -41,7 +60,7 @@ async function request(endpoint, options = {}, attempt = 0) {
     const res = await fetch(url, config);
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
-      const message = errBody.detail || `Server returned ${res.status}: ${res.statusText}`;
+      const message = getErrorMessage(errBody.detail) || `Server returned ${res.status}: ${res.statusText}`;
 
       if (isRetryableStatus(res.status, options) && attempt < RETRY_DELAYS_MS.length) {
         await sleep(RETRY_DELAYS_MS[attempt]);

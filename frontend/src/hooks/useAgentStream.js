@@ -7,7 +7,7 @@
  */
 
 import { useState, useCallback, useRef } from 'react';
-import { getHealth } from '../api/apiClient';
+import { getHealth, getErrorMessage } from '../api/apiClient';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
@@ -67,7 +67,7 @@ export function useAgentStream() {
 
       if (!response.ok) {
         const err = await response.json().catch(() => ({}));
-        throw new Error(err.detail || `Server error ${response.status}`);
+        throw new Error(getErrorMessage(err.detail) || `Server error ${response.status}`);
       }
 
       const reader = response.body.getReader();
@@ -149,7 +149,7 @@ export function useAgentStream() {
                 break;
 
               case 'run_error':
-                setRunError(event.error || 'Pipeline failed');
+                setRunError(getErrorMessage(event.error) || 'Pipeline failed');
                 setIsRunning(false);
                 setCurrentAgent(null);
                 break;
@@ -168,7 +168,7 @@ export function useAgentStream() {
       }
     } catch (err) {
       if (err.name !== 'AbortError') {
-        setRunError(err.message);
+        setRunError(getErrorMessage(err) || 'Pipeline failed');
       }
     } finally {
       setIsRunning(false);
